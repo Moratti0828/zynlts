@@ -424,6 +424,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/health":
                 return self.json({"status": "ok", "version": APP_VERSION})
+            if path == "/api/archive/20261025":
+                from .archive import response_errors
+                return self.json(response_errors(ROOT))
             if path == "/api/demo/status":
                 return self.json(live_demo.status(sys.modules[__name__]))
             if path == "/api/models":

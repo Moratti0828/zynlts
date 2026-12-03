@@ -8,6 +8,11 @@
 !data/**
 !docs
 !docs/metrics-and-methodology.md
+!output
+!output/analysis-expansion-20261025
+!output/analysis-expansion-20261025/bundle-manifest.json
+!output/analysis-expansion-20261025/metadata.json
+!output/analysis-expansion-20261025/wrong-cases.json
 !deploy
 !deploy/Dockerfile
 !deploy/Dockerfile.dockerignore

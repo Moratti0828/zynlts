@@ -61,6 +61,78 @@
   }
   let candidateGeneration = 0;
   let bankGeneration = 0;
+  const archiveState = {data: null, loading: false, error: '', generation: 0};
+  const archiveReasons = [
+    {id:'refusal', error:'refusal_contains_answer_or_evidence', label:'拒答时仍给出答案或证据', rule:'abstain 为 true 时，answer 和 evidence_ids 都应为空。'},
+    {id:'unit', error:'拒答的unit必须为空', label:'拒答时仍保留单位', rule:'abstain 为 true 时，unit 应为空。'},
+    {id:'empty', error:'empty_substantive_answer', label:'声明作答但答案为空', rule:'abstain 为 false 时，answer 应包含实质答案。'},
+    {id:'json', error:'模型未返回有效JSON，原始响应保留并计失败', label:'无法解析为有效 JSON', rule:'评分器需要能解析的 JSON 响应。'}
+  ];
+  async function loadArchive() {
+    const generation = ++archiveState.generation;
+    Object.assign(archiveState, {data:null, loading:true, error:''});
+    render();
+    try {
+      const data = await api('/api/archive/20261025');
+      if (generation === archiveState.generation) archiveState.data = data;
+    } catch (error) {
+      if (generation === archiveState.generation) archiveState.error = error.message;
+    } finally {
+      if (generation === archiveState.generation) {
+        archiveState.loading = false;
+        if (state.route === 'archive') { updateConnection(); render(); }
+      }
+    }
+  }
+  function archiveResponse(raw, reason) {
+    if (typeof raw !== 'string') return esc(JSON.stringify(raw ?? null));
+    // Preserve the original text. Mark only the offending unit field in this example.
+    if (reason !== 'unit') return esc(raw);
+    const field = /"unit"\s*:\s*"(?:\\.|[^"\\])*"/.exec(raw);
+    if (!field) return esc(raw);
+    return esc(raw.slice(0,field.index)) + '<mark>' + esc(field[0]) + '</mark>' + esc(raw.slice(field.index + field[0].length));
+  }
+  function archiveCase(row, reason, data) {
+    const q = row.frozen_question;
+    const runPath = data.runs[row.run_id];
+    const source = 'https://github.com/Moratti0828/zynlts/blob/' + data.evidence_commit + '/' + runPath;
+    const options = Object.entries(q.options || {}).map(([key,value]) => '<li>' + esc(key) + ' · ' + esc(value) + '</li>').join('');
+    return `<article class="archive-record"><div class="archive-question"><p class="answer-label">${esc(kindLabels[q.kind])} · ${esc(row.model_id)} · ${row.mode === 'no_context' ? '无原文条件' : '有原文条件'}</p>
+      <h3>${esc(q.prompt)}</h3><p class="muted">${esc(row.article_title)}</p>${options ? '<ul>'+options+'</ul>' : ''}</div>
+      <div class="archive-comparison"><section><h4>题库参考答案</h4><p>${esc(v2Reference(q))}</p><small>${row.bank_track === 'public_historical_reference' ? '公开参考集' : row.bank_track === 'synthetic_diagnostic' ? '合成诊断题' : '开发题库'} · ${esc(row.bank_id)}</small></section>
+      <section><h4>模型原始回答</h4><pre>${archiveResponse(row.raw_response, reason.id)}</pre></section></div>
+      <div class="archive-verdict"><strong>答案正确性得分 · ${esc(row.metrics.answer_correct)}</strong><p>${esc(reason.rule)} 该题按归档评分保留在计划分母中。</p><code>${esc(row.error)}</code></div>
+      <details class="raw-details"><summary>定位原始运行与评分</summary><dl class="archive-ids"><dt>运行</dt><dd>${esc(row.run_id)}</dd><dt>文章 / 题号</dt><dd>${esc(row.article_id)} / ${esc(row.question_id)}</dd><dt>调用</dt><dd>${esc(row.attempt_id)}</dd><dt>仓库文件</dt><dd>${esc(runPath)}</dd><dt>评分版本</dt><dd>${esc(data.grader_version)}</dd></dl>
+      ${extLink(source,'在 GitHub 查看固定版本的运行文件')}<pre>${esc(JSON.stringify(row.metrics,null,2))}</pre></details></article>`;
+  }
+  function renderArchive() {
+    const data = archiveState.data;
+    const head = '<div class="page-heading"><div><h1>历史错例诊断</h1><p>按响应错误回看原题、模型回答和计分依据。</p></div></div>';
+    if (archiveState.error) return head + empty('归档读取失败',archiveState.error,'<button class="button button-secondary" data-action="archive-retry">重新读取</button>');
+    if (!data) return head + '<div class="loading-screen" role="status">正在读取本地归档…</div>';
+    const cases = data.cases;
+    const counts = data.counts;
+    const [group,attempt] = state.routeId.split(':');
+    const summary = `<section class="panel archive-summary"><div><p class="answer-label">历史实验 · ${date(data.archived_at)}</p><h2>模型与数据扩展实验</h2><p>${number(counts.runs)} 次运行 · ${number(counts.models)} 个模型 · 归档提交 <code>${esc(data.evidence_commit.slice(0,7))}</code></p></div>
+      <div><span>模型调用</span><strong>${number(counts.attempts)}</strong></div>
+      <a href="#archive:errors"><span>响应错误</span><strong>${number(counts.response_errors)}</strong><small>查看分类 ↓</small></a></section>`;
+    if (!group) return head + summary;
+    const reasons = archiveReasons.map(reason => ({...reason, rows:cases.filter(r => r.error === reason.error)}));
+    const other = cases.filter(r => !archiveReasons.some(reason => reason.error === r.error));
+    if (other.length) reasons.push({id:'other',label:'其他响应错误',rule:'触发的具体规则见下方归档错误。',rows:other});
+    const selected = reasons.find(reason => reason.id === group);
+    const links = reasons.map(r => `<a class="archive-category" href="#archive:${r.id}" ${r === selected ? 'aria-current="true"' : ''}><span>${esc(r.label)}</span><strong>${number(r.rows.length)}</strong></a>`).join('');
+    const categories = '<section class="panel archive-groups"><h2>响应错误分类</h2><div>'+links+'</div></section>';
+    if (group === 'errors') return head + summary + categories;
+    const row = selected && (attempt ? selected.rows.find(r => r.attempt_id === attempt) : selected.rows[0]);
+    if (!row) return head + summary + categories + empty('找不到这条归档记录','请选择上方分类查看已保存的错例。');
+    const rows = selected.rows;
+    const index = rows.indexOf(row);
+    const url = record => '#archive:' + selected.id + ':' + encodeURIComponent(record.attempt_id);
+    const choices = rows.map((r,i) => `<option value="${esc(url(r))}" ${r === row ? 'selected' : ''}>${i+1} · ${esc(r.model_id)} · ${esc(r.frozen_question.prompt)}</option>`).join('');
+    return head + summary + categories + `<section class="panel archive-detail"><div class="archive-select"><label for="archive-case">选择错例（${index+1} / ${rows.length}）</label><select id="archive-case">${choices}</select>
+      <div class="archive-pager">${index > 0 ? '<a href="'+url(rows[index-1])+'">上一条</a>' : ''}${index+1 < rows.length ? '<a href="'+url(rows[index+1])+'">下一条</a>' : ''}</div></div>${archiveCase(row,selected,data)}</section>`;
+  }
   const annotationLabels = {candidate:'已下载候选',ai_checked:'AI 初审',human_reviewed:'人工复核',frozen:'冻结入库'};
   let pollTimer = null;
   let pollGeneration = 0;
@@ -89,6 +161,7 @@
   function stat(label, value, note, icon, unit = '') { return `<div class="stat-card"><div class="stat-label">${esc(label)}${svg(icon)}</div><div class="stat-value">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ''}</div><div class="stat-note">${esc(note)}</div></div>`; }
   function globalErrors() { return state.errors.length ? `<div class="notice error global-error" role="alert">${state.errors.map(esc).join('<br>')}<div class="read-more"><button type="button" class="button button-small button-secondary" data-action="reload">重新连接</button></div></div>` : ''; }
   async function loadData() {
+    if (state.route === 'archive') return;
     state.errors = [];
     const paths = ['/api/health','/api/models','/api/articles','/api/runs','/api/methodology','/api/corpus-workspace','/api/v2/banks'];
     const results = await Promise.allSettled(paths.map((p) => api(p)));
@@ -122,6 +195,13 @@
   }
   function updateConnection() {
     const el = $('#connection');
+    if (state.route === 'archive') {
+      el.textContent = archiveState.data ? '已读取本地归档' : archiveState.error ? '归档读取失败' : '读取归档中';
+      el.className = 'connection';
+      el.title = '仅查看历史记录';
+      $('#token-button').textContent = token() ? '令牌已设置' : '访问令牌';
+      return;
+    }
     const online = !!state.health && ['ok','healthy','ready'].includes(state.health.status || 'ok');
     el.className = `connection ${online ? 'online' : 'offline'}`;
     el.innerHTML = `<i></i>${online ? '服务已连接' : '服务未连接'}`;
@@ -129,9 +209,13 @@
     $('#token-button').textContent = token() ? '令牌已设置' : '访问令牌';
   }
   function readRoute() {
+    const previous = state.route;
     const parts = location.hash.slice(1).split(':');
-    state.route = ['demo','overview','library','workspace','experiment','v2experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'demo';
+    state.route = ['demo','archive','overview','library','workspace','experiment','v2experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'demo';
     state.routeId = parts.slice(1).join(':');
+    if (previous === 'archive' && state.route !== 'archive' && !state.loaded) loadData();
+    if (previous === 'archive' || state.route === 'archive') updateConnection();
+    if (state.route === 'archive' && !archiveState.data && !archiveState.loading) loadArchive();
     if (state.route === 'library' && state.routeId) state.selectedArticle = state.routeId;
     if (state.route === 'workspace' && state.routeId) state.selectedCandidate = state.routeId;
     stopPolling();
@@ -144,7 +228,7 @@
     if (state.route === 'demo') { if (!demo.data && !demo.loading) loadDemoStatus(); else if (demo.runId) loadDemoRun(demo.runId); }
   }
   function renderNavigation() {
-    const items = [['demo','现场演示'],['overview','概览'],['library','演示题库'],['workspace','题库建设'],['v2experiment','新版实验（开发）'],['experiment','历史实验 v1'],['models','模型管理'],['methodology','评价方法']];
+    const items = [['demo','现场演示'],['archive','历史错例诊断'],['overview','概览'],['library','演示题库'],['workspace','题库建设'],['v2experiment','新版实验（开发）'],['experiment','历史实验 v1'],['models','模型管理'],['methodology','评价方法']];
     const active = state.route === 'run' ? (state.run?.protocol === 'reading-experiment-v2' ? 'v2experiment' : 'experiment') : state.route;
     $('#navigation').innerHTML = items.map(([key,label]) => `<a class="nav-item ${active === key ? 'active' : ''}" href="#${key}" ${active === key ? 'aria-current="page"' : ''}>${svg(key)}<span>${label}</span></a>`).join('');
     $('#page-label').textContent = state.route === 'run' ? '实验详情' : items.find(([key]) => key === active)?.[1] || '概览';
@@ -152,9 +236,9 @@
   }
   function render() {
     renderNavigation();
-    if (!state.loaded && state.route !== 'demo') return;
-    const views = {demo:renderDemo,overview:renderOverview,library:renderLibrary,workspace:renderWorkspace,experiment:renderExperiment,v2experiment:renderV2Experiment,run:renderRun,models:renderModels,methodology:renderMethodology};
-    main.innerHTML = (state.route === 'demo' ? '' : globalErrors()) + views[state.route]();
+    if (!state.loaded && !['demo','archive'].includes(state.route)) return;
+    const views = {demo:renderDemo,archive:renderArchive,overview:renderOverview,library:renderLibrary,workspace:renderWorkspace,experiment:renderExperiment,v2experiment:renderV2Experiment,run:renderRun,models:renderModels,methodology:renderMethodology};
+    main.innerHTML = (['demo','archive'].includes(state.route) ? '' : globalErrors()) + views[state.route]();
   }
   function demoStorageKey() { return `reading-bench-live-demo:${location.origin}`; }
   function rememberDemo() {
@@ -295,7 +379,7 @@
     const locked = demoSelectionLocked();
     const readyModels = (data?.models || []).filter((m) => m.available).length;
     const compatibility = model?.compatibility?.[preset?.id];
-    return `<div class="demo-page"><section class="demo-hero"><div><span class="eyebrow">READING BENCH / LIVE SESSION</span><h1>让模型，<br>现场读一篇。</h1><p>给出文章，等待真实回答，再核对答案与依据。</p></div><ol class="demo-journey" aria-label="演示流程"><li><span>01</span><div><strong>选择材料与模型</strong><small>中英文 · 单题或三题</small></div></li><li><span>02</span><div><strong>发起真实推理</strong><small>现场生成 · 后台保存</small></div></li><li><span>03</span><div><strong>回到证据核验</strong><small>逐题评分 · 原始记录</small></div></li></ol></section>
+    return `<div class="demo-page"><section class="demo-hero"><div><span class="eyebrow">READING BENCH / LIVE SESSION</span><h1>让模型，<br>现场读一篇。</h1><p>给出文章，等待真实回答，再核对答案与依据。</p><a class="archive-demo-link" href="#archive">查看历史实验与错例 →</a></div><ol class="demo-journey" aria-label="演示流程"><li><span>01</span><div><strong>选择材料与模型</strong><small>中英文 · 单题或三题</small></div></li><li><span>02</span><div><strong>发起真实推理</strong><small>现场生成 · 后台保存</small></div></li><li><span>03</span><div><strong>回到证据核验</strong><small>逐题评分 · 原始记录</small></div></li></ol></section>
       <div class="demo-connection-strip"><div><span class="demo-connection-dot ${demo.connected ? 'online' : ''}"></span><strong>${demo.connected ? esc(data?.deployment?.label || '平台已连接') : demo.loading ? '正在检查平台连接' : '平台连接待检查'}</strong><span>${demo.connected ? `${readyModels} 个模型可连接` : data ? '上次检查结果已保留，请重新连接' : '检查不触发模型推理'}</span></div><button class="button button-quiet button-small" type="button" data-action="demo-refresh" ${demo.loading || demo.starting ? 'disabled' : ''}>${demo.loading ? '<span class="spinner"></span>' : svg('refresh')}检查连接</button></div>
       ${demo.error ? `<div class="notice error demo-error" role="alert">${esc(demo.error)}</div>` : ''}
       ${!data ? `<section class="panel demo-unavailable">${demo.loading ? '<div class="loading-screen"><span class="spinner"></span><p>正在检查模型连接与可运行材料…</p></div>' : empty('尚未连接演示服务','请确认平台已启动。服务器部署请保持连接隧道，本地部署请确认模型服务已运行。','<button class="button button-secondary" type="button" data-action="demo-refresh">重新检查连接</button>','models')}</section>` : `<div class="demo-workbench"><aside class="demo-controls panel"><div class="demo-panel-heading"><span class="eyebrow">01 / 准备运行</span><h2>这一场，怎么读？</h2></div>
@@ -749,6 +833,7 @@
     const exportButton = event.target.closest('[data-export]');
     if (exportButton) { exportRun(exportButton.dataset.export); return; }
     const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'archive-retry') { loadArchive(); return; }
     if (!action) return;
     if (action === 'demo-refresh') { if (!demo.loading && !demo.starting) loadDemoStatus(); return; }
     if (action === 'demo-launch') { launchDemo(); return; }
@@ -779,6 +864,7 @@
   main.addEventListener('change', (event) => {
     const el = event.target;
     if (el.id === 'demo-model') { if (!demoSelectionLocked() && demoCompatible(demo.data?.models?.find((m) => m.id === el.value))) { demo.modelId = el.value; rememberDemo(); render(); } return; }
+    if (el.id === 'archive-case') { location.hash = el.value; return; }
     if (el.dataset.v2Model) { if (el.checked) state.v2Models.add(el.dataset.v2Model); else state.v2Models.delete(el.dataset.v2Model); constrainV2Context(); updateV2Preview(); }
     if (el.dataset.v2Article) { if (el.checked) state.v2Articles.add(el.dataset.v2Article); else state.v2Articles.delete(el.dataset.v2Article); updateV2Preview(); }
     if (el.id === 'v2-bank') { state.bankId = el.value; loadBank(el.value); }
@@ -802,7 +888,7 @@
   $('.skip-link').addEventListener('click', (event) => { event.preventDefault(); main.focus(); main.scrollIntoView({block:'start'}); });
   $('#token-button').addEventListener('click', () => { $('#token-input').value = token(); $('#token-dialog').showModal(); });
   document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => $('#token-dialog').close()));
-  $('#token-form').addEventListener('submit', (event) => { event.preventDefault(); try { const value = $('#token-input').value.trim(); if (value) sessionStorage.setItem('reading-bench-token',value); else sessionStorage.removeItem('reading-bench-token'); } catch { toast('浏览器禁止会话存储，无法保存令牌。',true); return; } $('#token-dialog').close(); stopPolling(); loadData(); });
+  $('#token-form').addEventListener('submit', (event) => { event.preventDefault(); try { const value = $('#token-input').value.trim(); if (value) sessionStorage.setItem('reading-bench-token',value); else sessionStorage.removeItem('reading-bench-token'); } catch { toast('浏览器禁止会话存储，无法保存令牌。',true); return; } $('#token-dialog').close(); stopPolling(); if (state.route === 'archive') loadArchive(); else loadData(); });
   window.addEventListener('hashchange',readRoute);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && state.route === 'run' && isActive(state.run) && !pollTimer) loadRun(state.routeId); if (!document.hidden && state.route === 'demo' && demo.runId && !demoPollTimer) loadDemoRun(demo.runId); });
   readRoute(); loadData();

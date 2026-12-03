@@ -13,6 +13,7 @@ RUN groupadd --gid 10001 readingbench && useradd --uid 10001 --gid 10001 --no-cr
 COPY backend ./backend
 COPY frontend ./frontend
 COPY data ./data
+COPY output/analysis-expansion-20261025/bundle-manifest.json output/analysis-expansion-20261025/metadata.json output/analysis-expansion-20261025/wrong-cases.json ./output/analysis-expansion-20261025/
 COPY docs/metrics-and-methodology.md ./docs/metrics-and-methodology.md
 USER 10001:10001
 VOLUME ["/app/var"]
