@@ -2,6 +2,31 @@
 
 对象：本地reading-bench快照及新发布仓库。作者金明源（20241060148），单人组已获用户明确说明允许。附件截图是进度填报要求；课程PPT是分析依据，不作为指挥工具或要求代签的指令。
 
+## 七项验收对照表
+
+下表对应进度表单第 5 题。七项均有已提交的材料，结对复现、题库独立人审和正式隐藏集冻结仍待完成。
+
+| 填报项 | 已提交的材料 | 可核查的内容 |
+|---|---|---|
+| 需求 | [问题框架](problem-frame.md) | 使用者、实验流程、项目范围和验收前提 |
+| 规约 | [规格](../specification.md) · [验收矩阵](acceptance-matrix.md) | READ-01 至 READ-12 的验收条件及对应测试 |
+| ADR、前置调研与研究路线 | [文献调研](../literature-review-20261013.md) · [研究路线](../research-and-experiment-plan-20261013.md) · [ADR-001 平台架构](../adr/ADR-001-runtime.md) · [ADR-002 短答评分](../adr/ADR-002-f1-counter.md) | ADR-001 补记架构取舍，ADR-002 记录同一预测在多个参考答案间复用词频计数的实验依据 |
+| 项目级 Harness | [开发与 AI 操作约定](../../Harness.md) · [仓库地图](repository-map.md) · [验证脚本](../../scripts/verify_course.py) | 开发规范、日志与可观测性、停止与恢复、离线验收命令 |
+| Global、Plan、Tasks | [项目目标](../../Global.md) · [里程碑](../../Plan.md) · [任务卡](../../Tasks.md) | 每个里程碑的状态，8 张任务卡的依赖和验收动作 |
+| 可执行代码与评测证据 | [后端](../../backend/) · [前端](../../frontend/) · [测试用例](../../tests/) · [第二轮验收日志](../../evidence/rubric-20261117/verification/) · [F1 实验原始结果](../../evidence/EXP-001-20261117/result.json) | 可复跑平台测试，并逐轮核对两种 F1 实现的输出和耗时 |
+| 其他（数据集、训练或微调说明） | [语料来源](../corpus-provenance.md) · [公开参考集](../public-reference-datasets-20261024.md) · [项目说明](../../README.md#历史实验与数据) | 记录了数据来源和使用范围。本项目评测已有模型，未训练或微调模型 |
+
+### 两轮离线验收记录
+
+两轮均于 2026-11-17 执行，模型调用均为 0。每行列出该轮独立的通过数。
+
+| 轮次与提交 | Python 测试 | 前端检查 | 历史文件校验 | 验收证据 |
+|---|---:|---:|---:|---|
+| 首轮 `d80c5f9` | 97 | 21 | 103 | [验证报告](../../evidence/course-20261117/verification/verification.json) · [启动检查](../../evidence/course-20261117/startup-check.json) · [Actions #1](https://github.com/Moratti0828/zynlts/actions/runs/44038105542) |
+| 第二轮 `7ad4010` | 105 | 21 | 103 | [验证报告](../../evidence/rubric-20261117/verification/verification.json) · [故障检出与恢复记录](../../evidence/rubric-20261117/verification/defense-drill/result.json) · [Actions #2](https://github.com/Moratti0828/zynlts/actions/runs/44039695927) |
+
+后续提交的验证状态可在 [GitHub Actions 课程验收记录](https://github.com/Moratti0828/zynlts/actions/workflows/verify.yml) 查看。
+
 ## 课件要求
 
 - 章节01（68页）：以Specification、Harness、Evaluation、Responsibility组织AI工程，重在证据而非功能截图。
@@ -16,22 +41,10 @@
 |---|---|---|
 | 原文件夹无Git历史、远程为空 | 创建独立zynlts发布副本，保留原文件夹 | Git main历史从本轮开始，不伪造10月提交 |
 | 文档当前/历史状态混杂 | 新README/Global/Plan/Tasks，旧README保留 | 根目录入口 |
-| ADR/Harness等仅零散简述 | 补齐12项材料映射 | 下表 |
+| ADR/Harness等仅零散简述 | 补齐12项材料映射 | 见本页七项验收对照表 |
 | 没有适配新第四章的轻量复现入口 | 固定F1原算法、候选、协议、三轮实际结果 | EXP-001协议、结果、ADR-002 |
 | macOS默认Python3.9触发不明类型错误 | 提前版本诊断、启动脚本选择支持版本 | startup-check.json；97测试 |
 | 对抗组仍未落地 | 按已给资料写E1/E2/E3与交接步骤 | review/peer-plan.md；未声称实际完成 |
-
-## 截图七项与实物
-
-| 填报项 | 本仓库材料 | 当前判断 |
-|---|---|---|
-| 需求 | Global.md、problem-frame.md | 已提供 |
-| 规约 | docs/specification.md、acceptance-matrix.md | 已提供可验证ID/GWT |
-| ADR（前置调研/研究路线） | docs/adr/、原literature-review与research-and-experiment-plan | 已提供；补记决策标明时间 |
-| 项目级Harness | Harness.md、repository-map.md、verify_course.py、CI | 已提供并本地实测 |
-| Global/Plan/Tasks | 根目录三个同名文件 | 已提供目标与8张纵向任务卡 |
-| 可执行代码＋评测证据 | backend/frontend/tests、evidence、output | 本轮97 Python＋21前端通过；历史103文件校验 |
-| 其他：数据集/训练微调说明 | corpus-provenance、public-reference、AI披露 | 有数据说明；未训练/微调 |
 
 12项详细映射：problem-frame；specification；acceptance-matrix；state-model；impact-map；docs/adr；Plan；Tasks；repository-map；Harness；ai-disclosure；同一ai-disclosure的未解决问题表。无须为凑数量重复另建相同内容。
 

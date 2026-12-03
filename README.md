@@ -6,6 +6,8 @@
 
 **当前定位：可运行的开发测评平台。正式隐藏集仍未完成独立人工审核；双方结对挑战尚未实际完成。** 不据开发集发布正式模型排名。历史10月实验与2026-11-17本轮验证分开保存。
 
+**课程验收入口**　[表单第 5 题 · 七项材料与两轮验收记录](docs/course/completeness.md#七项验收对照表)
+
 ## 快速启动
 
 需要 Python 3.11+，推荐3.12。macOS/Linux：
@@ -37,7 +39,7 @@ py -3.12 -m venv .venv
 .venv/bin/python scripts/compare_short_f1.py --output evidence/my-experiment
 ```
 
-Windows替换为 `.venv\Scripts\python.exe`。课程验证执行Python测试、前端契约和历史证据SHA检查，保留日志、退出码、秒数和源码Hash。2026-11-17实测：97项Python测试无跳过、21项前端检查、103个历史证据文件通过；干净启动HTTP200。详见 [本轮验证](evidence/course-20261117/verification/verification.json) 与 [启动记录](evidence/course-20261117/startup-check.json)。GitHub Actions配置于 `.github/workflows/verify.yml`，实际状态以仓库Actions页面为准。
+Windows替换为 `.venv\Scripts\python.exe`。课程验证执行Python测试、前端契约和历史证据SHA检查，保留日志、退出码、秒数和源码Hash。2026-11-17 首轮实测：97项Python测试无跳过、21项前端检查、103个历史证据文件通过；干净启动HTTP200。详见 [首轮验证](evidence/course-20261117/verification/verification.json) 与 [启动记录](evidence/course-20261117/startup-check.json)。GitHub Actions配置于 `.github/workflows/verify.yml`，实际状态以仓库Actions页面为准。
 
 EXP-001比较保留的原F1实现与预测Counter复用实现，固定合成输入，三轮交替计时；所有逐项结果一致。本机中位耗时分别约16.38ms与12.95ms。只支持该微基准，不表示模型推理提速。协议、逐次输出和决定见[实验协议](docs/experiments/EXP-001-protocol.md)、[原始记录](evidence/EXP-001-20261117/result.json)、[ADR](docs/adr/ADR-002-f1-counter.md)。
 
