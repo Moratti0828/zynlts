@@ -58,3 +58,24 @@ python -B scripts/verify_peer.py
 类型：本组自查，非对抗组Finding。基线为接收的reading-bench快照；环境macOS默认Python3.9。运行 `python3 -m unittest discover -s tests -v`，live_demo的 `list | None` 在运行时产生TypeError；项目原声明要求3.11+，因此这是启动诊断/环境可复现性问题，不是支持版本上的评分缺陷。
 
 修复：backend包在过旧Python下明确报3.11+；start.sh优先虚拟环境/可用新版；完整验收改用Python3.12。回归见 evidence/course-20261117/verification 及 startup-check.json。首次受沙箱限制不能绑定回环端口也明确保留为执行环境问题，不能伪装功能失败或测试通过。
+
+## 用公开证据逐项复评
+
+[对方报告](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/EVALUATION_REPORT.md#L61-L79)评阅的是 4359717。以下逐项列出可在当前版本复验的变化。新提交的判分和签收由复测方自行决定。
+
+| 对方原证据 | 复查入口 | 可核实的范围 |
+|---|---|---|
+| E1、E2 | [迭代粒度](../docs/course/iteration.md) · [10 月交付快照](../docs/course/milestones.md) | 分辨代码、测试、报告与旧包，旧版本的集中提交时间保持原状 |
+| E3 | [时间题的两种输入契约](../tests/test_peer_denominator.py) | 原三字段回答使用历史规则，或补齐 unit、confidence 后使用现行规则，均为 1/2。直接把三字段回答交给现行规则会被判错，得到 0/2。两种情况下超时题都保留在分母。对方旧脚本锁定原文件，现行版使用同题重建 |
+| E4、E5、E6 | [六项处理结果](#六项处理结果) · [选题契约](../tests/test_experiment_v2.py) | 比对两种顺序下的超限请求、选题对和快照，确认异常在调用模型和入队前拒绝 |
+| E7 | [双向时间线](README.md) · [SV Q14 源文件核对](sv-q14/current.md) | 对方三份公开源码与 12 月 23 日历史用例记录一致。没有收到 SV Q14 最新复测回执 |
+| E8 | [补丁及四份文件对照](../evidence/milestones/peer-objects.json) | 直接从历史 Git 对象重建补丁。原脚本、修复前输出、对方复测输出及本组回传输出与 ce27d80 公开记录对应。后两份记录的 Git blob 相同 |
+
+在完整 Git 克隆根目录复算时，只读本组固定 Git 对象。对方版本在原件核对时固定，命令本身不联网，不执行外部仓库代码。
+
+```sh
+python3 -B -S scripts/verify_peer_history.py
+python3 -B -S -m unittest discover -s tests -p test_peer_denominator.py
+```
+
+需要同时完成当前提交的回归复测与 11 月原版计时，可使用[一键复核命令](../docs/course/peer-bundle.md)。GitHub Actions 的记录仅供自测对比，不能充作伙伴回执。
