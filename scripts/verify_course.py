@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,12 @@ def revision():
         return None
     result = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
     return result.stdout.strip() if not result.returncode else None
+
+
+def test_count(log):
+    """A skipped or empty unittest suite must not be reported as full coverage."""
+    result = re.search(r"^Ran ([1-9][0-9]*) tests? in [^\n]+\n\s*OK\s*\Z", log, re.M)
+    return int(result.group(1)) if result else None
 
 
 def main(argv=None):
@@ -41,6 +48,8 @@ def main(argv=None):
         ('reference-frontend', ['node', 'tests/test_public_reference_frontend.js']),
         ('history-integrity', [sys.executable, 'scripts/verify_expansion_delivery_20261025.py']),
         ('peer-regression', [sys.executable, 'scripts/verify_peer.py']),
+        ('shortcut-audit', [sys.executable, 'scripts/audit_shortcuts.py']),
+        ('exp001-replay', [sys.executable, 'scripts/verify_exp001.py']),
         ('defense-drill', [sys.executable, 'scripts/course_defense_drill.py', '--output', str(args.output.resolve() / 'defense-drill')]),
     ]
     rows = []
@@ -62,17 +71,21 @@ def main(argv=None):
             rows.append({'name': name, 'command': logged,
                          'exit_code': code, 'elapsed_s': elapsed, 'log': log.name,
                          'log_sha256': hashlib.sha256(log.read_bytes()).hexdigest()})
-    paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend',
+    count = test_count((args.output / 'python-tests.log').read_text(encoding='utf-8'))
+    paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend', 'data/diagnostics', 'data/annotation',
                                          'review/round-2', 'review/receipts']
                     for p in (ROOT / directory).rglob('*')
-                    if p.is_file() and '__pycache__' not in p.parts})
+                    if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('.')}
+                   | {ROOT / name for name in ['data/benchmark-spec-v2.json', 'requirements-tokenizer.txt',
+                                                '.github/workflows/verify.yml', 'data/corpus.json']})
     report = {'executed_at': dt.datetime.now(dt.timezone.utc).isoformat(),
               'git_head': revision(),
               'node': subprocess.check_output(['node', '--version'], text=True).strip(),
               'python': platform.python_version(), 'platform': platform.platform(),
-              'status': 'PASS' if all(r['exit_code'] == 0 for r in rows) else 'FAIL',
+              'status': 'PASS' if count and all(r['exit_code'] == 0 for r in rows) else 'FAIL',
+              'python_tests_without_skips': count,
               'checks': rows, 'model_calls': 0, 'scope': 'offline tests and archived evidence integrity; no new model inference',
-              'source_sha256': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
+              'source_sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}}
     (args.output / 'verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({'status': report['status'], 'checks': rows}, ensure_ascii=False))
     return 0 if report['status'] == 'PASS' else 1
