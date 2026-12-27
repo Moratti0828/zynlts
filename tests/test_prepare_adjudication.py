@@ -1,0 +1,153 @@
+"""Synthetic returns only. These tests never claim any real review took place."""
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from scripts import human_review as hr, prepare_adjudication as adj
+
+
+class AdjudicationTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.directory = Path(folder.name) / "batch"
+        self.path = self.directory / "adjudication.json"
+        self.bank = {"schema_version": "reading-bank-v2", "formal": False, "articles": []}
+        for aid in ("left", "right"):
+            self.bank["articles"].append({
+                "id": aid, "language": "en", "source_cluster_id": aid, "annotation_state": "ai_checked",
+                "paragraphs": [{"id": aid + ":p7", "text": "North"}, {"id": aid + ":p9", "text": "South"}],
+                "presented_text_sha256": hashlib.sha256(b"North\n\nSouth").hexdigest(),
+                "questions": [
+                    {"id": "q1", "dimension": "D1", "kind": "short", "prompt": "First? Give only its name.",
+                     "answers": ["North"], "evidence_sets": [[aid + ":p7"]]},
+                    {"id": "q2", "dimension": "D6", "kind": "unanswerable", "prompt": "Speed?",
+                     "missing_information": "Speed not stated", "evidence_sets": []}]})
+        self.source = Path(folder.name) / "bank.json"
+        hr.save(self.source, self.bank)
+        hr.prepare(self.bank, self.directory)
+
+    def reply(self, slot, other=None):
+        form = hr.read((other or self.directory) / f"{slot}.json")
+        form.update(reviewer_id="TEST_" + slot, independent_human=True,
+                    reviewed_at=datetime.now(timezone.utc).isoformat())
+        for index, a in enumerate(form["articles"]):
+            for item in a["items"]:
+                decision = item["review"]
+                decision.update(dimension="D6", verdict="clear", reason="synthetic " + slot)
+                if item["prompt"] == "First?":
+                    decision.update(dimension="D1", answer="North", evidence_ids=["p1"])
+                    if slot == "B" and index == 1:
+                        decision.update(answer="South", verdict="revise", evidence_ids=["p2"])
+        hr.save(self.directory / f"{slot}-reply.json", form)
+
+    def filled(self):
+        self.reply("A")
+        self.reply("B")
+        adj.prepare(self.bank, self.directory, self.path)
+        form = hr.read(self.path)
+        form["declaration"].update(adjudicator_id="TEST_C", personally_reviewed=True,
+                                   decided_at=datetime.now(timezone.utc).isoformat())
+        for group in form["articles"]:
+            for item in group["items"]:
+                item["decision"].update(action="keep", reason="synthetic basis",
+                                        evidence_ids=["p1"] if item["question_id"] == "q1" else [])
+        return form
+
+    def check(self, value):
+        self.path.write_text(json.dumps(value), encoding="utf-8")
+        return adj.check(self.bank, self.directory, self.path)
+
+    def test_comparison_matches_article_and_item_not_random_display_order(self):
+        form = self.filled()
+        self.assertRaises(FileExistsError, adj.prepare, self.bank, self.directory, self.path)
+        blank = hr.read(self.path)
+        self.assertIs(blank["declaration"]["personally_reviewed"], False)
+        self.assertEqual(blank["articles"][0]["items"][0]["decision"]["action"], "")
+        self.assertRaises(ValueError, adj.check, self.bank, self.directory, self.path)
+        self.assertFalse(form["articles"][0]["items"][0]["issues"])
+        row = form["articles"][1]["items"][0]
+        self.assertEqual(row["prompt"], "First?")
+        self.assertEqual(row["draft"]["evidence_sets"], [["p1"]])
+        self.assertEqual(row["reviews"]["A"]["answer"], "North")
+        self.assertEqual(row["reviews"]["B"]["reason"], "synthetic B")
+        self.assertEqual(row["reviews"]["B"]["evidence_ids"], ["p2"])
+        self.assertEqual(form["articles"][1]["paragraphs"]["p2"]["id"], "right:p9")
+        self.assertEqual(row["issues"], {"B": ["revise", "answer", "evidence"]})
+        result = self.check(form)
+        self.assertEqual(result["decisions"], {"keep": 4, "revise": 0, "exclude": 0})
+        self.assertFalse(result["identity_verified"])
+        self.assertFalse(result["formal"])
+        self.assertEqual(self.bank, hr.read(self.source))
+
+    def test_no_disclosure_before_matching_returns(self):
+        self.reply("A")
+        self.assertRaises(FileNotFoundError, adj.prepare, self.bank, self.directory, self.path)
+        other = self.directory / "other"
+        hr.prepare(self.bank, other)
+        self.reply("B", other)
+        self.assertRaises(ValueError, adj.prepare, self.bank, self.directory, self.path)
+        path = self.directory / "B-reply.json"
+        path.unlink()
+        self.reply("B")
+        reply = hr.read(path)
+        reply["reviewer_id"] = "test_a"
+        path.write_text(json.dumps(reply))
+        self.assertRaises(ValueError, adj.prepare, self.bank, self.directory, self.path)
+        self.assertFalse(self.path.exists())
+
+    def test_changed_reply_or_edited_packet_fails_even_if_decisions_look_valid(self):
+        form = self.filled()
+        for edit in (lambda f: f["articles"].reverse(),
+                     lambda f: f["articles"][1]["items"].pop(),
+                     lambda f: f.update(formal=True),
+                     lambda f: f["articles"][1]["items"][0]["reviews"]["A"].update(reason="edited"),
+                     lambda f: f["articles"][1]["items"][0]["draft"].update(answers=["South"])):
+            modified = json.loads(json.dumps(form))
+            edit(modified)
+            self.assertRaises(ValueError, self.check, modified)
+        path = self.directory / "A-reply.json"
+        reply = hr.read(path)
+        reply["articles"][0]["items"][0]["review"]["reason"] = "correction"
+        path.write_text(json.dumps(reply))
+        self.assertRaises(ValueError, self.check, form)
+
+    def test_incomplete_or_inconsistent_decisions(self):
+        form = self.filled()
+        for field, value in (("action", ""), ("action", "automatic"), ("reason", " "),
+                             ("evidence_ids", []), ("evidence_ids", ["p2"]), ("evidence_ids", ["p1", "p1"])):
+            with self.subTest(field=field, value=value):
+                edited = json.loads(json.dumps(form))
+                edited["articles"][1]["items"][0]["decision"][field] = value
+                self.assertRaises(ValueError, self.check, edited)
+        form["articles"][0]["items"][1]["decision"]["evidence_ids"] = ["p1"]
+        with self.assertRaisesRegex(adj.DecisionIssue, "第 1 篇第 2 题"):
+            self.check(form)
+
+    def test_personal_declaration_date_and_identifier_checked(self):
+        form = self.filled()
+        for change in (dict(adjudicator_id="test_A"), dict(adjudicator_id=""), dict(personally_reviewed=1),
+                       dict(decided_at="2000-01-01T00:00:00Z"), dict(decided_at="2099-01-01T00:00:00Z"),
+                       dict(decided_at="2026-01-01T00:00:00"), dict(role="approved")):
+            with self.subTest(change=change):
+                self.assertRaises(ValueError, self.check, dict(form, declaration={**form["declaration"], **change}))
+
+    def test_cli_preserves_originals_and_keeps_content_out_of_stdout(self):
+        form = self.filled()
+        form["articles"][0]["items"][0]["decision"].update(action="exclude")
+        form["articles"][1]["items"][1]["decision"].update(action="revise")
+        self.assertEqual(self.check(form)["status"], "NEW_VERSION_NEEDED")
+        args = ["check", str(self.source), str(self.directory)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(adj.main(args), 1)
+        self.assertNotIn("North", out.getvalue())
+        self.assertNotIn("TEST", out.getvalue())
+        self.assertEqual(json.loads(out.getvalue())["decisions"]["keep"], 2)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+            adj.main(args + ["--file", "../outside.json"])
+        self.assertEqual(exc.exception.code, 2)

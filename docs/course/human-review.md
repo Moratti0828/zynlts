@@ -69,3 +69,5 @@ python scripts/human_review.py check data/annotation/dev-collection40-20261025.j
 修订题面、原文或金标就新建版本并重新发放，保留原版记录。真实隐藏集还要另核来源、同源簇隔离、公开时间、配额和输入预算，详见[隐藏集准入](hidden-bank.md)和[原定冻结条件](../later-adjustment-plan-20261013.md)。任何尚未完成的实质审核均不能由回执匹配替代。
 
 自动化回归使用合成样本，安装 Node.js 22 后可运行 `python -m unittest tests.test_human_review tests.test_review_form -v`。测试执行网页中的实际下载与载入处理函数，并核对错误文件、确认取消、跨批次、D6 清空、声明重置和回执校验。该测试只用临时目录，不产生任何真实人审计数。
+
+回执齐备后可生成[独立仲裁清单](adjudication.md)，按题对照两份意见、原文与证据。生成清单不会写入裁决。
