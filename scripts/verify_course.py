@@ -60,6 +60,10 @@ def main(argv=None):
     if args.history:
         checks.extend([
             ('source-history', [sys.executable, '-B', '-S', 'scripts/verify_provenance.py', '--require-history']),
+            ('exp001-original', [sys.executable, '-B', '-S', 'scripts/verify_exp001.py', '--history',
+                                 '--replicate', 'evidence/strict-20261227/original-linux.json',
+                                 '--source-commit', 'd80c5f9b0571f6c61a81cbb989d2d53acfe9e47a',
+                                 '--result-sha256', 'c4dc92ff7468adb8921f2c839f3306facc46dfb592b526c3e940613837e88fe4']),
             ('exp001-hosted', [sys.executable, '-B', '-S', 'scripts/verify_exp001.py', '--history',
                                '--replicate', 'evidence/strict-20261227/ubuntu-exp001.json',
                                '--source-commit', '81d36b441e18eb4e1692519b812b5823b8f12ec7',
@@ -93,6 +97,7 @@ def main(argv=None):
                    | {ROOT / name for name in ['docs/experiments/DEV-PAIR-01.md',
                                                 'evidence/strict-20261227/source-readiness.json',
                                                 'evidence/strict-20261227/ubuntu-exp001.json',
+                                                'evidence/strict-20261227/original-linux.json',
                                                 'data/benchmark-spec-v2.json', 'requirements-tokenizer.txt',
                                                 '.github/workflows/verify.yml', 'data/corpus.json']})
     report = {'executed_at': dt.datetime.now(dt.timezone.utc).isoformat(),
