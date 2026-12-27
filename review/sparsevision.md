@@ -2,7 +2,7 @@
 
 2026 年 12 月 27 日整理　｜　[被评仓库及核对版本 ce27d80](https://github.com/AxiomMind/SparseVision-CLI/tree/ce27d808b500dd8b0674e4e7fef980009d937e76)　｜　[双向评阅索引](README.md)
 
-**评阅结论。** 对方能从逐图记录复算路由数量、净增正确数和部分决策条件。我们复现了取整、输入校验、预算核对和 60% 阈值的边界问题。SV Q1、Q3、Q5–Q7、Q13 的修复通过对应复检。SV Q14 涉及另一套空间上下文指标，仍待对方确认。编号均针对 SparseVision-CLI。
+**评阅结论。** 对方能从逐图记录复算路由数量、净增正确数和部分决策条件。我们复现了取整、输入校验、预算核对和 60% 阈值的边界问题。SV Q1、Q3、Q5–Q7、Q13 的修复通过对应复检。[SV Q14](sv-q14/current.md) 涉及另一套空间上下文指标。三份关键源码已与公开提交逐一核对，仍待对方确认。编号均针对 SparseVision-CLI。
 
 **真实实验的判断维持 NO-GO。** ImageNet-A 的 1,519 张图中，40% 路由覆盖 608 张。相对低分辨率基线，稀疏路径纠正 107 张、误改 61 张，净增 46 张。路由稠密路径净增 70 张。46/70 约为 65.71%，超过 60% 收益门槛，但二次前向耗时比约 68.01%，超过 50% 上限。[逐项复算](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/response-round-3/imageneta-r040.json) · [耗时与批次说明](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/response-round-2/README.md)
 

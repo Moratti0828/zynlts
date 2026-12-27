@@ -56,6 +56,7 @@ def main(argv=None):
                               '--check', 'evidence/strict-20261227/source-readiness.json']),
         ('source-dates', [sys.executable, '-B', '-S', 'scripts/source_dates.py',
                           '--check', 'evidence/source-dates/summary.json']),
+        ('candidate-previews', [sys.executable, '-B', '-S', 'scripts/verify_candidate_previews.py']),
         ('sv-current', [sys.executable, '-B', '-S', 'scripts/verify_sv_current.py']),
         ('sv-replay', [sys.executable, '-B', '-S', 'scripts/verify_sv_review.py']),
         ('defense-drill', [sys.executable, 'scripts/course_defense_drill.py', '--output', str(args.output.resolve() / 'defense-drill')]),
