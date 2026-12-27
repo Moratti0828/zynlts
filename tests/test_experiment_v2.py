@@ -99,6 +99,7 @@ class ExperimentV2Contract(unittest.TestCase):
     def test_future_publication_is_rejected_before_formal_run_is_persisted(self):
         self.article["published_at"] = "2099-01-01"
         self.article["annotation_state"] = "frozen"
+        self.article["split"] = "hidden"
         for question in self.article["questions"]:
             question["human_reviews"] = [{"reviewer_id": "synthetic_fixture_" + str(i),
                 "decision": "accepted", "reviewed_at": "2026-10-13"} for i in (1, 2)]

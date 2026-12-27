@@ -4,6 +4,7 @@ Evidence uses frozen paragraph IDs. Open-ended semantic judgements are excluded.
 All planned items, including missing responses, stay in success denominators.
 """
 from collections import Counter, defaultdict
+import datetime as dt
 from decimal import Decimal, InvalidOperation
 import hashlib
 import math
@@ -82,6 +83,48 @@ def _number(value):
     return result
 
 
+def _validate_reviews(question):
+    """Check the record structure. Actual reviewers are verified outside the scorer."""
+    reviews = question.get("human_reviews")
+    if not isinstance(reviews, list) or question.get("adjudication_complete") is not True:
+        raise ValueError("Frozen questions require recorded human reviews and completed adjudication")
+    identities = set()
+    now = dt.datetime.now(dt.timezone.utc)
+    for record in reviews:
+        if not isinstance(record, dict):
+            raise ValueError("Invalid human review record")
+        if record.get("decision") != "accepted":
+            continue
+        reviewer, stamp = record.get("reviewer_id"), record.get("reviewed_at")
+        if not isinstance(reviewer, str) or not exact_text(reviewer):
+            raise ValueError("Accepted reviews require a nonempty reviewer ID")
+        if not isinstance(stamp, str):
+            raise ValueError("A review date or timestamp is required")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", stamp):
+            # Date-only records use the same course timezone as the publication gate.
+            future = dt.date.fromisoformat(stamp) > now.astimezone(dt.timezone(dt.timedelta(hours=8))).date()
+        else:
+            reviewed = dt.datetime.fromisoformat(stamp)
+            if reviewed.tzinfo is None:
+                raise ValueError("Review timestamps must include a timezone")
+            future = reviewed > now
+        if future:
+            raise ValueError("Review cannot be dated in the future")
+        identities.add(exact_text(reviewer))
+    if len(identities) < 2:
+        raise ValueError("Frozen questions require two distinct accepted human reviewers")
+
+
+def _validate_formal_labels(bank, article, question):
+    hidden = ("hidden", "hidden_test")
+    if article.get("split") not in hidden or bank.get("split", article["split"]) not in hidden:
+        raise ValueError("Formal scoring requires an explicit hidden split")
+    for record in (bank, article, question):
+        if (record.get("formal", True) is not True or record.get("annotation_state", "frozen") != "frozen"
+                or record.get("annotation_origin") == "external_public_benchmark"):
+            raise ValueError("Draft or public reference labels conflict with formal scoring")
+
+
 def validate_bank(bank, allow_draft=False):
     if bank.get("schema_version") != "reading-bank-v2":
         raise ValueError("Expected reading-bank-v2; v1 exports cannot be silently converted")
@@ -151,10 +194,8 @@ def validate_bank(bank, allow_draft=False):
             if dim == "D4" and not q.get("operation"):
                 raise ValueError("D4 must record an actual computation, not a numeric extraction")
             if not allow_draft:
-                reviews = q.get("human_reviews", [])
-                reviewers = {r.get("reviewer_id") for r in reviews if r.get("decision") == "accepted" and r.get("reviewed_at") and r.get("reviewer_id")}
-                if len(reviewers) < 2 or not q.get("adjudication_complete"):
-                    raise ValueError("Frozen questions require recorded independent human reviews and adjudication")
+                _validate_formal_labels(bank, a, q)
+                _validate_reviews(q)
     # Translations/excerpts sharing a cluster must never cross splits or languages.
     clusters = defaultdict(set)
     for a in articles:
