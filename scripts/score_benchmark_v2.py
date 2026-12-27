@@ -28,12 +28,16 @@ def main():
         responses = json.loads(responses_raw, object_pairs_hook=unique_fields)
     except ValueError as exc:
         p.error(str(exc))
-    report = evaluate(bank, responses, args.model_ids,
-                      args.allow_draft, args.bootstrap, args.seed, legacy=args.legacy_v21)
+    try:
+        report = evaluate(bank, responses, args.model_ids,
+                          args.allow_draft, args.bootstrap, args.seed, legacy=args.legacy_v21)
+    except ValueError as exc:
+        p.error(str(exc))
     report["inputs"] = {"bank_sha256": hashlib.sha256(bank_raw).hexdigest(), "responses_sha256": hashlib.sha256(responses_raw).hexdigest()}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    print(json.dumps({"formal": report["formal"], "models": len(args.model_ids),
+    print(json.dumps({"formal": report["formal"], "execution_complete": report["execution_complete"],
+                      "models": len(args.model_ids),
                       "response_policy": report["response_policy"], "grader_version": report["grader_version"],
                       "errors": sum(bool(r["error"]) for r in report["rows"]),
                       "brier_effective_n": sum(r["brier_answer"] is not None for r in report["rows"]),

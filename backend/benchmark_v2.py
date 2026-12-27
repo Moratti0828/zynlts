@@ -12,21 +12,18 @@ import random
 import re
 import unicodedata
 
+from .bank_fields import DIMENSIONS, exact_text, unique_fields
+from .hidden_bank import audit_records
+
 VERSION = "reading-grader-v2.2-response-evidence-20261223"
 LEGACY_VERSION = "reading-grader-v2.1-task-metrics-draft-20261013"
 RESPONSE_FIELDS = ("answer", "unit", "evidence_ids", "confidence", "abstain")
-DIMENSIONS = ("D1", "D2", "D3", "D4", "D5")
 STATES = {"candidate", "ai_checked", "human_reviewed", "frozen"}
 KINDS = ("choice", "short", "numeric", "unanswerable")
 PRIMARY_METRICS = ("choice_accuracy", "short_em", "short_token_f1", "numeric_strict_accuracy",
                    "evidence_exact_answerable", "evidence_precision_answerable",
                    "evidence_recall_answerable", "evidence_f1_answerable", "correct_refusal_rate",
                    "unanswerable_substantive_rate", "false_refusal_rate")
-
-
-def exact_text(value):
-    # Preserve negation, order, punctuation, signs and units. No bag-of-words.
-    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
 def answer_tokens(value, language):
@@ -125,7 +122,10 @@ def _validate_formal_labels(bank, article, question):
             raise ValueError("Draft or public reference labels conflict with formal scoring")
 
 
-def validate_bank(bank, allow_draft=False):
+def validate_bank_records(bank, allow_draft=False):
+    """Validate individual records. This alone never admits a formal comparison."""
+    if not isinstance(bank, dict) or type(allow_draft) is not bool:
+        raise ValueError("Expected a bank object and a boolean draft flag")
     if bank.get("schema_version") != "reading-bank-v2":
         raise ValueError("Expected reading-bank-v2; v1 exports cannot be silently converted")
     articles = bank.get("articles")
@@ -180,9 +180,13 @@ def validate_bank(bank, allow_draft=False):
                 raise ValueError("Gold chains must be complete nonempty sets of known paragraph IDs")
             if kind == "choice":
                 options = q.get("options")
-                if not isinstance(options, dict) or len(options) < 2 or q.get("correct_option") not in options:
+                if (not isinstance(options, dict) or len(options) < 2
+                        or not isinstance(q.get("correct_option"), str) or q["correct_option"] not in options
+                        or any(not isinstance(s, str) or not s.strip() for s in (*options, *options.values()))):
                     raise ValueError("Choice key/options invalid")
-            elif kind == "short":
+            elif q.get("options") is not None:
+                raise ValueError("Only choice questions may declare options")
+            if kind == "short":
                 if not isinstance(q.get("answers"), list) or not q["answers"] or not all(isinstance(x, str) and x.strip() for x in q["answers"]):
                     raise ValueError("Short answers need frozen aliases")
             elif kind == "numeric":
@@ -207,12 +211,25 @@ def validate_bank(bank, allow_draft=False):
     return articles
 
 
-def unique_fields(pairs):
-    """Reject ambiguous JSON before a decoder silently keeps only the final value."""
-    record = dict(pairs)
-    if len(record) != len(pairs):
-        raise ValueError("JSON 对象含重复字段")
-    return record
+def _admit(bank, allow_draft):
+    articles = validate_bank_records(bank, allow_draft)
+    if allow_draft:
+        return articles, None
+    try:
+        report = audit_records(articles)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
+        raise ValueError("无法核验题库或公开排除索引，禁止正式运行") from None
+    if report["blockers"]:
+        if "future_publication" in report["blockers"]:
+            raise ValueError("文章发布日期不能是未来日期")
+        reasons = ", ".join(sorted(report["blockers"]))
+        raise ValueError("正式运行须提交完整且通过审查的隐藏题库。子集仅供开发诊断。未通过项：" + reasons)
+    return articles, report
+
+
+def validate_bank(bank, allow_draft=False):
+    """Apply the same full-corpus admission to source banks and selected plans."""
+    return _admit(bank, allow_draft)[0]
 
 
 def validate_response(response, *, legacy=False):
@@ -420,7 +437,7 @@ def _interval(xs):
 
 
 def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetitions=2000, seed=42, *, legacy=False):
-    articles = validate_bank(bank, allow_draft)
+    articles, admission = _admit(bank, allow_draft)
     if not model_ids or len(set(model_ids)) != len(model_ids):
         raise ValueError("Explicit unique model IDs are required, including models with no successful outputs")
     if not isinstance(responses, list):
@@ -446,7 +463,11 @@ def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetition
         scores = [summaries[m][lang]["grounded_understanding"] for lang in ("zh", "en")]
         summaries[m]["bilingual_equal_weight"] = _mean(scores) if all(x is not None for x in scores) else None
         summaries[m]["bilingual_equal_weight_role"] = "supplemental_custom_grounded_understanding"
-    result = {"grader_version": LEGACY_VERSION if legacy else VERSION, "formal": not allow_draft and not legacy,
+    complete = len(records) == len(planned) * len(model_ids)
+    has_valid = {r["model_id"] for r in rows if not r["error"]} == set(model_ids)
+    result = {"grader_version": LEGACY_VERSION if legacy else VERSION,
+              "formal": not allow_draft and not legacy and complete and has_valid,
+              "execution_complete": complete,
               "response_policy": "legacy_v2.1_replay" if legacy else "strict_five_fields",
               "evidence_tiebreak": "first_max" if legacy else "lexicographic_sorted_ids_positive_f1",
               "diagnostic_note": "Draft scores are scorer diagnostics, not a frozen benchmark/model ranking." if allow_draft else "Frozen review records supplied; scorer does not independently authenticate reviewer identity.",
@@ -463,6 +484,11 @@ def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetition
                   "supplemental": ["grounded_understanding", "joint_item_mean_answerable", "bilingual_equal_weight", "balanced_answerability"],
                   "legacy_keys": "preserved for compatibility; grounded_understanding and its legacy confidence intervals are supplemental",
                   "boundary_rates": "execution errors remain in planned denominators; refusal and substantive rates need not sum to one"}}
+    if admission:
+        result["bank_admission"] = admission
+        if not complete or not has_valid:
+            result["diagnostic_note"] = ("Incomplete response coverage or a model has no valid responses. "
+                                         "Missing and failed items remain in all planned denominators.")
     if legacy:
         result["diagnostic_note"] = "Archived v2.1 replay only. Not eligible for a new formal comparison."
     if not 0 <= bootstrap_repetitions <= 10000:

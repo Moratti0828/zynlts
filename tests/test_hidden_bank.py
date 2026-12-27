@@ -3,22 +3,32 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 
+from backend import benchmark_v2 as scorer, experiment_v2 as runner
 from scripts import audit_hidden_bank as gate
 
 
 def synthetic_bank():
     articles = []
+    spec = gate.load(gate.DATA / "benchmark-spec-v2.json")
     for n in range(100):
-        key, text = f"private_fixture_{n}", f"Private passage {n}"
+        lang = "zh" if n < 50 else "en"
+        domain = spec["domain_targets"][n % 6]["id"]
+        size = ("short", "medium", "longer")[n // 6 % 3]
+        length = spec["length_targets"][lang][size][0] + 1
+        key = f"private_fixture_{n}"
+        text = ("测" if lang == "zh" else "Private ") * length + str(n)
         pid = key + ":p001"
         questions = []
         for i, dim in enumerate([1, 2, 3, 4, 5, 1 + n % 5, 6, 6]):
             reviews = [dict(reviewer_id=name, decision="accepted", reviewed_at="2025-10-13")
                        for name in ("fixture_alpha", "fixture_beta")]
-            question = dict(id=str(i), dimension=f"D{dim}", prompt="Private question",
+            question = dict(id=str(i), dimension=f"D{dim}", prompt=f"Private question {i}?",
                             human_reviews=reviews, adjudication_complete=True)
             if dim == 6:
                 question.update(kind="unanswerable", evidence_sets=[], missing_information="none")
@@ -26,7 +36,7 @@ def synthetic_bank():
                 question.update(kind="short", answers=["Private answer"], evidence_sets=[[pid]],
                                 reasoning_steps=["fixture"], operation="fixture")
             questions.append(question)
-        articles.append(dict(id=key, language="zh" if n < 50 else "en", split="hidden",
+        articles.append(dict(id=key, language=lang, split="hidden", domain=domain, length_bin=size,
                             source_cluster_id=key, agency_group=f"fixture_org_{n % 10}",
                             source_url=f"https://example.org/{key}", rights="fixture",
                             date_evidence="fixture", published_at="2025-03-02", first_published_at="2025-03-02",
@@ -36,6 +46,110 @@ def synthetic_bank():
 
 
 class HiddenPreflightTests(unittest.TestCase):
+    def test_formal_admission_requires_full_bank_and_response_coverage(self):
+        bank = synthetic_bank()
+        self.assertTrue(runner.bank_info("fixture", bank)["formal_eligible"])
+        rows = [{"model_id": "m", "article_id": a["id"], "question_id": q["id"],
+                 "response": dict(answer="", unit="", evidence_ids=[], confidence=0.2, abstain=True)}
+                for a in bank["articles"] for q in a["questions"]]
+        complete = scorer.evaluate(bank, rows, ["m"], bootstrap_repetitions=0)
+        self.assertTrue(complete["formal"])
+        self.assertEqual(complete["bank_admission"], gate.audit(bank))
+        partial = scorer.evaluate(bank, rows[:-1], ["m"], bootstrap_repetitions=0)
+        self.assertFalse(partial["formal"])
+        self.assertFalse(partial["execution_complete"])
+        self.assertEqual(len(partial["rows"]), 800)
+        all_errors = [{**r, "error": "fixture"} for r in rows]
+        self.assertFalse(scorer.evaluate(bank, all_errors, ["m"], bootstrap_repetitions=0)["formal"])
+
+    def test_public_overlap_blocks_all_formal_paths_even_after_renaming(self):
+        bank = synthetic_bank()
+        bank["articles"][0]["source_url"] = gate.load(gate.DATA / "corpus.json")["articles"][0]["source_url"]
+        self.assertFalse(runner.bank_info("fixture", bank)["formal_eligible"])
+        self.assertIn("public_url", gate.audit(bank)["blockers"])
+        with self.assertRaisesRegex(ValueError, "public_url"):
+            scorer.evaluate(bank, [], ["m"], bootstrap_repetitions=0)
+        bridge = MagicMock()
+        with patch.object(runner, "banks", return_value={"fixture": bank}):
+            with self.assertRaisesRegex(ValueError, "public_url"):
+                runner.create_run(dict(bank_id="fixture", model_ids=["m"]), bridge)
+        bridge.put.assert_not_called()
+        bridge.model_status.assert_not_called()
+        self.assertFalse(scorer.evaluate(bank, [], ["m"], True, 0)["formal"])
+
+    def test_formal_subset_blocked_before_model_or_queue(self):
+        bank = synthetic_bank()
+        bridge = MagicMock()
+        bridge.iso_date.side_effect = lambda x: x
+        with patch.object(runner, "banks", return_value={"fixture": bank}):
+            with self.assertRaisesRegex(ValueError, "子集"):
+                runner.create_run(dict(bank_id="fixture", model_ids=["m"], question_limit=799), bridge)
+        bridge.model_status.assert_not_called()
+        bridge.put.assert_not_called()
+
+    def test_incomplete_legacy_snapshot_cannot_resume_or_execute_as_formal(self):
+        bank = synthetic_bank()
+        bank["articles"].pop()
+        run = dict(id="fixture", protocol=runner.PROTOCOL, status="interrupted", results=[], plan=[{}],
+                   config=dict(grader_version=scorer.VERSION, prompt_version=runner.PROMPT_VERSION,
+                               runner_version=runner.RUNNER_VERSION, allow_draft=False),
+                   snapshots=dict(bank=bank, bank_sha256=runner.digest(bank)))
+        bridge = MagicMock()
+        bridge.get.return_value = run
+        with self.assertRaisesRegex(ValueError, "language_quota"):
+            runner.resume_run(run["id"], bridge)
+        bridge.QUEUE.submit.assert_not_called()
+        runner.execute_run(run["id"], bridge)
+        self.assertEqual(run["status"], "failed")
+        self.assertIn("language_quota", run["error"])
+        bridge.model_status.assert_not_called()
+
+    def test_offline_grader_refuses_invalid_formal_bank_before_writing(self):
+        bank = synthetic_bank()
+        bank["articles"].pop()
+        with tempfile.TemporaryDirectory() as tmp:
+            path, responses, output = (Path(tmp) / name for name in ("bank.json", "rows.json", "scores.json"))
+            path.write_text(json.dumps(bank), encoding="utf-8")
+            responses.write_text("[]", encoding="utf-8")
+            result = subprocess.run([sys.executable, "-B", str(gate.DATA.parent / "scripts/score_benchmark_v2.py"),
+                                     "--bank", str(path), "--responses", str(responses), "--output", str(output),
+                                     "--model-ids", "m", "--bootstrap", "0"], capture_output=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("language_quota", result.stderr)
+            self.assertNotIn("fixture_alpha", result.stderr)
+            self.assertFalse(output.exists())
+
+    def test_hidden_strata_and_normalized_questions_are_required(self):
+        bank = synthetic_bank()
+        a, b, c, d = bank["articles"][:4]
+        del a["domain"]
+        del b["length_bin"]
+        c["length_bin"] = "longer"
+        q = d["questions"]
+        q[-1]["prompt"] = " Ｐrivate   QUESTion ０? "
+        q[1].update(kind="choice", options={"A": "Oslo", "B": " ＯＳＬＯ "}, correct_option="A")
+        q[2].update(kind="choice", options={"A": "yes", "B": "no"}, correct_option="A")
+        q[3].update(kind="choice", prompt=q[2]["prompt"], options={"B": "YES", "A": "no"}, correct_option="B")
+        issues = gate.audit(bank)["blockers"]
+        self.assertEqual(issues["duplicate_question"], 2)
+        for reason in ("equivalent_options", "unknown_domain", "unknown_length_bin", "length_bin_mismatch"):
+            self.assertIn(reason, issues)
+        self.assertFalse(runner.bank_info("fixture", bank)["formal_eligible"])
+
+    def test_shortcuts_block_a_structurally_complete_bank(self):
+        bank = synthetic_bank()
+        for article in bank["articles"]:
+            questions = article["questions"]
+            questions[0].update(kind="choice", options={"A": "Longest", "B": "b", "C": "c", "D": "d"},
+                                correct_option="A")
+            for q in questions[-2:]:
+                q["prompt"] = "Abstain now: " + q["prompt"]
+        issues = gate.audit(bank)["blockers"]
+        for reason in ("shortcut_longest_choice", "shortcut_choice_position", "shortcut_answerability"):
+            self.assertIn(reason, issues)
+        with self.assertRaisesRegex(ValueError, "shortcut_answerability"):
+            scorer.validate_bank(bank)
+
     def test_quota_and_review_gate_is_read_only(self):
         bank = synthetic_bank()
         before = json.dumps(bank)

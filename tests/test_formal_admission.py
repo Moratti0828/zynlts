@@ -20,18 +20,23 @@ def fixture():
 
 class FormalAdmissionTests(unittest.TestCase):
     def assert_draft_only(self, bank):
+        with self.assertRaises(ValueError):
+            scorer.validate_bank_records(bank)
         self.assertFalse(bank_info("fixture", bank)["formal_eligible"])
         with self.assertRaises(ValueError):
             scorer.evaluate(bank, [], ["m"], bootstrap_repetitions=0)
         draft = scorer.evaluate(bank, [], ["m"], allow_draft=True, bootstrap_repetitions=0)
         self.assertFalse(draft["formal"])
 
-    def test_only_reviewed_hidden_data_can_enter_formal_mode(self):
+    def test_reviewed_hidden_record_alone_cannot_enter_formal_mode(self):
         bank, article, q = fixture()
         q["human_reviews"][0]["reviewed_at"] = datetime.now(timezone.utc).isoformat()
         for split in ("hidden", "hidden_test"):
             article["split"] = split
-            self.assertTrue(bank_info("fixture", bank)["formal_eligible"])
+            self.assertEqual(scorer.validate_bank_records(bank), [article])
+            self.assertFalse(bank_info("fixture", bank)["formal_eligible"])
+            with self.assertRaisesRegex(ValueError, "language_quota"):
+                scorer.evaluate(bank, [], ["m"], bootstrap_repetitions=0)
         for split in ("development", "reference", "", None):
             article["split"] = split
             self.assert_draft_only(bank)
