@@ -219,7 +219,7 @@ def inventory(matrix_dirs: list[Path], expected_models: list[str] | None = None,
         common_source, common_bank = source_hash, source
         versions = manifest.get("versions") or manifest.get("expected_versions")
         if (not versions or set(versions) != {"grader_version", "prompt_version", "runner_version"}
-                or versions.get("prompt_version") != runner.PROMPT_VERSION
+                or versions.get("prompt_version") not in (runner.PROMPT_VERSION, runner.LEGACY_PROMPT_VERSION)
                 or versions.get("grader_version") not in (scorer.VERSION, scorer.LEGACY_VERSION)
                 or versions.get("runner_version") not in READ_ONLY_RUNNER_VERSIONS
                 or (common_versions is not None and versions != common_versions)):

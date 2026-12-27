@@ -73,7 +73,7 @@ def inventory(matrix_root: Path, expected_stages: list[str] | None = None) -> di
             if not (directory / "manifest.json").exists():
                 blockers.append("Missing planned matrix: " + config["name"])
     versions = client_versions()
-    # The first archive pins the grader for the entire inventory, including old runs.
+    # Pin known prompt and grader versions once. Never mix conditions to complete a batch.
     first_manifest = True
     for path in sorted(matrix_root.rglob("manifest.json")):
         manifest = read_json(path)
@@ -90,8 +90,11 @@ def inventory(matrix_root: Path, expected_stages: list[str] | None = None) -> di
             raise IntegrityError("Source bank or selection hash mismatch")
         scorer.validate_bank(source, allow_draft=True)
         archived = manifest.get("versions") or manifest.get("expected_versions") or {}
-        if first_manifest and archived.get("grader_version") == scorer.LEGACY_VERSION:
-            versions["grader_version"] = scorer.LEGACY_VERSION
+        if first_manifest:
+            if archived.get("grader_version") == scorer.LEGACY_VERSION:
+                versions["grader_version"] = scorer.LEGACY_VERSION
+            if archived.get("prompt_version") == runner.LEGACY_PROMPT_VERSION:
+                versions["prompt_version"] = runner.LEGACY_PROMPT_VERSION
         first_manifest = False
         if archived != versions:
             raise IntegrityError("Mismatched or unsupported expansion runner/prompt/grader versions")
@@ -529,7 +532,7 @@ def write_bundle(bundle: dict, output: Path, skip_figures: bool = False) -> None
                 "比例/F1点估计按全部计划适用题求均值，失败记0；kind缺失分母0、值为N/A。每次bootstrap按抽到的全部适用题重新求均值，2.5%/97.5%分位构成探索性边际区间；effective_resamples记录有适用值的次数。若少于2个来源簇不估CI。cluster_mean_sd/cluster_difference_sd是来源簇差异，不是跨seed标准差。", "",
                 "CI不作多重校正、不具备家族整体95%覆盖；不计算p值、不声称显著或赢家。全对等有限样本可能产生退化区间，不代表总体不确定性为0。只有一次生成seed=42，公开参考训练污染高/未知，近期稿人审0；来源簇未经完整人工谱系复核。", "",
                 "所有模型对比是完整已提供分组的探索性枚举，不是新的预注册。窗口比较方向为较大窗口减较小窗口，且先取相同题交集；不同canonical bank绝不配对。某配置缺少无文/另一模型不自动补0；没有共同题则写unavailable_pairs，不直接减均值。", "",
-                "## 审计规则", "", "只接受当前 v2.2 runner 和固定 prompt。同一批次仅允许一个评分版本，旧版 v2.1 按归档规则只读复算。逐矩阵核对stage计划（存在时）、source bank/selection canonical hash、完整model/mode作业、配置快照、模型digest/模板/分词身份、原题计划、全局run/attempt唯一、导出JSON/CSV SHA、CSV重建一致、原始有效响应解析及逐行重评分。全部job须completed+exported+complete；failed即使已填满也不视作完成。GPU声明必须有匹配run/model digest的设备观察。", "",
+                "## 审计规则", "", "同一批次固定 v2.2 runner、同一提示词版本和评分版本。旧提示词与旧评分器只用于归档复算。逐矩阵核对stage计划（存在时）、source bank/selection canonical hash、完整model/mode作业、配置快照、模型digest/模板/分词身份、原题计划、全局run/attempt唯一、导出JSON/CSV SHA、CSV重建一致、原始有效响应解析及逐行重评分。全部job须completed+exported+complete；failed即使已填满也不视作完成。GPU声明必须有匹配run/model digest的设备观察。", "",
                 "来源hash验证只能证明快照一致，不证明网页真实性、全球最早发表、独立人审或训练非成员身份。归档输出和当前版本无条件等价也不因hash而成立。", ""]
     (output / "stats-appendix.md").write_text("\n".join(appendix), encoding="utf-8")
     (output / "figure-catalog.md").write_text("\n".join(catalog), encoding="utf-8")

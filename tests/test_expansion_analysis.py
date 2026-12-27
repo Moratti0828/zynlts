@@ -74,6 +74,23 @@ class ExpansionAnalysisTests(unittest.TestCase):
         with self.assertRaisesRegex(expansion.IntegrityError, "grader versions"):
             expansion.inventory(self.root)
 
+    def test_legacy_prompt_is_read_only_and_never_pooled_with_the_current_prompt(self):
+        path, manifest = self.make_matrix("archived")
+        for key in ("versions", "expected_versions"):
+            manifest[key]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
+
+        def old_prompt(run):
+            run["config"]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
+            manifest["jobs"][0]["actual_config"] = run["config"]
+
+        self.rewrite_run(path, manifest, old_prompt)
+        audited = expansion.inventory(self.root)
+        self.assertTrue(audited["complete"])
+        self.assertEqual(audited["versions"]["prompt_version"], runner.LEGACY_PROMPT_VERSION)
+        self.make_matrix("new")
+        with self.assertRaisesRegex(expansion.IntegrityError, "prompt"):
+            expansion.inventory(self.root)
+
     def rewrite_run(self, directory, manifest, change):
         job = manifest["jobs"][0]
         path = directory / job["json"]

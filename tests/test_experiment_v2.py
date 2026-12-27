@@ -55,6 +55,23 @@ class ExperimentV2Contract(unittest.TestCase):
         self.assertNotIn("SECRET_MISSING_REASON", unknown)
         self.assertIn("article:p001", prompt)
 
+    def test_citation_and_abstention_rules_are_bilingual_and_do_not_reveal_answerability(self):
+        q, unknown = self.article["questions"]
+        for language in ("zh", "en"):
+            article = dict(self.article, language=language)
+            system = runner.messages(article, q, "with_context")[0]["content"]
+            self.assertEqual(system, runner.messages(article, unknown, "with_context")[0]["content"])
+            self.assertIn('["sample:p003"]', system)
+            without = runner.messages(article, q, "no_context")
+            self.assertNotIn("sample:p003", without[0]["content"])
+            self.assertNotIn("article:p001", json.dumps(without))
+            for prompt in (system, without[0]["content"]):
+                for field in ('abstain=false', 'abstain=true', 'answer=""', 'unit=""', 'evidence_ids=[]'):
+                    self.assertIn(field, prompt)
+        run = server.get("run", self.create())
+        self.assertNotEqual(run["config"]["prompt_version"], runner.LEGACY_PROMPT_VERSION)
+        self.assertEqual(run["config"]["prompt_version"], runner.PROMPT_VERSION)
+
     def test_draft_cannot_run_as_formal_or_disable_formal_gates(self):
         with self.assertRaises(ValueError):
             self.create(allow_draft=False)
