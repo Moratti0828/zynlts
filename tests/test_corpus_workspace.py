@@ -68,11 +68,11 @@ class CandidateWorkspace(unittest.TestCase):
     def test_all_current_candidate_previews_have_a_known_origin(self):
         counts = workspace_summary()["counts"]
         self.assertEqual((counts["total"], counts["downloaded"]), (402, 402))
-        self.assertEqual((counts["separate_snapshots"], counts["manifest_previews"]), (307, 95))
+        self.assertEqual((counts["separate_snapshots"], counts["manifest_previews"]), (402, 0))
         self.assertEqual(counts["runnable"], 0)
         for article_id in ("zh-mee-6094a5339838", "zh-cas-f7496cd11371"):
             item = workspace_article(article_id)
-            self.assertEqual(item["body_source"], "manifest")
+            self.assertEqual(item["body_source"], "snapshot")
             self.assertEqual(hashlib.sha256(item["text"].encode()).hexdigest(), item["sha256"])
 
     def test_body_path_escape_and_hash_corruption_are_refused(self):

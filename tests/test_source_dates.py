@@ -13,11 +13,12 @@ class SourceDateTests(unittest.TestCase):
         baseline = dates.load(dates.ROOT / "evidence/source-dates/summary.json")
         self.assertEqual(dates.serialize(summary), dates.serialize(baseline))
         self.assertEqual(len(rows), 402)
-        self.assertEqual(summary["by_kind"], dict(listing_only=94, publication=269, explicit_first_field=39))
-        self.assertEqual(summary["after_overlap_and_length"]["zh"], dict(listing_only=70, publication=63))
+        self.assertEqual(summary["by_kind"], dict(publication=363, explicit_first_field=39))
+        self.assertEqual(summary["after_overlap_and_length"]["zh"], dict(publication=133))
         self.assertEqual(summary["updates_separate"], 120)
         self.assertEqual(summary["update_on_other_day"], 33)
-        self.assertEqual(len([r for r in rows if not r["primary"] and len(r["listings"]) == 2]), 1)
+        self.assertTrue(all(r["primary"] for r in rows))
+        self.assertEqual(sum(bool(r["listings"]) for r in rows), 130)
         for row in rows:
             self.assertFalse({"text", "title", "human_reviewed", "first_published_at"} & row.keys())
             for loc in row["listings"] + row["updates"] + ([row["primary"]] if row["primary"] else []):

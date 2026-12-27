@@ -8,3 +8,6 @@
 /frontend/app.js -text whitespace=cr-at-eol
 /docs/experiments/DEV-PAIR-01.md -text
 /docs/experiments/DEV-ID-02.md -text
+# Captured publisher markup and original CRLF text are checked byte for byte against the deployment manifest.
+/data/candidates/20261011-source-discovery/snapshots/*.txt -whitespace
+/data/candidates/20261011-source-discovery/snapshots/*.html -whitespace

@@ -55,7 +55,7 @@ class ComparisonHTTP(unittest.TestCase):
         self.assertEqual(len(rows), 402)
         by_id = {r["candidate"]:r for r in rows}
         self.assertEqual(len(by_id), len(rows))
-        self.assertEqual(by_id["zh-mee-6094a5339838"]["kind"], "listing_only")
+        self.assertEqual(by_id["zh-mee-6094a5339838"]["kind"], "publication")
         self.assertEqual(by_id["en-govuk-0efb1164b746"]["kind"], "explicit_first_field")
         for r in rows:
             self.assertEqual(len(r["text_sha256"]), 64)

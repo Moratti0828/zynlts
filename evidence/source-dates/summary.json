@@ -5,14 +5,12 @@
       "publication": 174
     },
     "zh": {
-      "listing_only": 70,
-      "publication": 63
+      "publication": 133
     }
   },
   "by_kind": {
     "explicit_first_field": 39,
-    "listing_only": 94,
-    "publication": 269
+    "publication": 363
   },
   "by_language": {
     "en": {
@@ -20,13 +18,12 @@
       "publication": 195
     },
     "zh": {
-      "listing_only": 94,
-      "publication": 74
+      "publication": 168
     }
   },
   "candidates": 402,
-  "indexed_articles": 36,
-  "locators_sha256": "00ecda05885bf04fbc4eb385fcc07c0955955aa9b4bdaf25cfed9da6eb9aff49",
+  "indexed_articles": 130,
+  "locators_sha256": "562d19a3f65ca1455f3f94c38f8b131d393313159ddce11bd66d6fc2e4fc8623",
   "manifests": {
     "20261011-source-discovery": "5ac61df5bcf75ae2bdee4e867a50dc5f0cd1dc1e4b0e5c225a7e18dab2fcfcf1",
     "20261011-source-supplement": "92a023326434774ccd7f503ac312bd9099a16833d7e2d62963f7f969c71652e1",
@@ -34,12 +31,7 @@
     "20261011-source-supplement-science": "5517be49197de52f891b05416c20b81bc613a5ecf139f070b6a5d63f0a066022",
     "20261011-source-supplement-usgs": "9861f9793f00cbc5a2e120ef787925e9a26b1860df80a956b3601658256a0bdf"
   },
-  "only_listing_by_provider": {
-    "cas": 2,
-    "mct": 23,
-    "mee": 29,
-    "nbs": 40
-  },
+  "only_listing_by_provider": {},
   "scope": "public date evidence only",
   "update_on_other_day": 33,
   "updates_separate": 120
