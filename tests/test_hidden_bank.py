@@ -1,5 +1,6 @@
 """Constructed in-memory checks only. The fixture is never a reviewed corpus."""
 from contextlib import redirect_stdout
+from collections import Counter
 import io
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from backend import benchmark_v2 as scorer, experiment_v2 as runner
+from backend import benchmark_v2 as scorer, experiment_v2 as runner, hidden_bank as hidden
 from scripts import audit_hidden_bank as gate
 
 
@@ -22,7 +23,7 @@ def synthetic_bank():
         size = ("short", "medium", "longer")[n // 6 % 3]
         length = spec["length_targets"][lang][size][0] + 1
         key = f"private_fixture_{n}"
-        text = ("测" if lang == "zh" else "Private ") * length + str(n)
+        text = (f"测{n}" if lang == "zh" else f"Private{n} ") * length
         pid = key + ":p001"
         questions = []
         for i, dim in enumerate([1, 2, 3, 4, 5, 1 + n % 5, 6, 6]):
@@ -39,13 +40,91 @@ def synthetic_bank():
         articles.append(dict(id=key, language=lang, split="hidden", domain=domain, length_bin=size,
                             source_cluster_id=key, agency_group=f"fixture_org_{n % 10}",
                             source_url=f"https://example.org/{key}", rights="fixture",
-                            date_evidence="fixture", published_at="2025-03-02", first_published_at="2025-03-02",
+                            date_evidence=dict(kind="fixture", field="first_published_at", value="2025-03-02"),
+                            published_at="2025-03-02", first_published_at="2025-03-02",
                             annotation_state="frozen", paragraphs=[{"id": pid, "text": text}],
                             presented_text_sha256=gate.digest(text.encode()), questions=questions))
     return {"schema_version": "reading-bank-v2", "articles": articles}
 
 
 class HiddenPreflightTests(unittest.TestCase):
+    def test_source_aliases_and_empty_evidence_do_not_establish_a_new_publication(self):
+        bank = synthetic_bank()
+        a, b, c, d, e, f, g, h, i = bank["articles"][:9]
+        public = gate.load(gate.DATA / "corpus.json")["articles"][0]["source_url"]
+        a["source_url"] = public + "?UTM_source=class&fbclid=tracking#part"
+        b["source_url"] = "ftp://example.org/news"
+        c["rights"] = "  "
+        d["date_evidence"] = " "
+        e["date_evidence"]["field"] = "public_updated_at"
+        f["date_evidence"]["value"] = "2025-03-01T23:55:00-05:00"
+        g["date_evidence"]["value"] = "2025-03-02T00:30:00+08:00"  # publication's local date
+        h["source_url"] = "https://Example.org./story?a=1&b=2"
+        i["source_url"] = "https://example.org/story/?b=2&a=1&utm_content=example"
+        issues = gate.audit(bank)["blockers"]
+        self.assertEqual(issues, dict(public_url=1, reused_url=1, incomplete_source=2,
+                                      publication_date_unverified=3))
+        self.assertNotEqual(hidden.source_urls(public + "?id=1"), hidden.source_urls(public + "?id=2"))
+        self.assertFalse(runner.bank_info("fixture", bank)["formal_eligible"])
+
+    def test_body_reuse_after_small_edits_without_shared_hashes_or_source_ids(self):
+        bank = synthetic_bank()
+        public = gate.load(gate.DATA / "corpus.json")["articles"][0]["text"]
+        private = " ".join(f"item{n}" for n in range(220))
+        for n, text in ((0, public + "。修订版"), (50, private), (51, private.replace("item83 ", "updated "))):
+            a = bank["articles"][n]
+            a["paragraphs"][0]["text"] = text
+            a["presented_text_sha256"] = gate.digest(text.encode())
+        issues = gate.audit(bank)["blockers"]
+        self.assertEqual(issues["public_similar_body"], 1)
+        self.assertEqual(issues["reused_similar_body"], 1)
+        for kind in ("public_text_or_source", "reused_text_or_source", "public_url", "reused_url"):
+            self.assertNotIn(kind, issues)
+        with self.assertRaisesRegex(ValueError, "public_similar_body"):
+            scorer.validate_bank(bank)
+
+    def test_five_unit_boundaries_preserve_existing_candidate_pool_rules(self):
+        left = set(range(100))
+        self.assertTrue(hidden.overlaps(left, set(range(15, 265))))  # 40% size ratio, 85% containment
+        self.assertFalse(hidden.overlaps(left, set(range(16, 266))))
+        self.assertFalse(hidden.overlaps(left, set(range(251))))
+        self.assertTrue(hidden.overlaps(left, set(range(22, 120))))  # 78 / 120 = 65%
+        self.assertFalse(hidden.overlaps(left, set(range(23, 120))))
+        self.assertFalse(hidden.overlaps(set(), set()))
+
+    def test_overlap_cache_invalidates_on_public_or_private_body_changes(self):
+        body = "one two three four five six seven eight"
+        records = [dict(language="en", text=body)]
+        index = {"en": frozenset([body])}
+        issues = Counter()
+        hidden.check_overlap(records, index, issues)
+        self.assertEqual(issues["public_similar_body"], 1)
+        with patch.object(hidden, "shingles", side_effect=AssertionError("recomputed")):
+            hidden.check_overlap(records, index, issues)
+        self.assertEqual(issues["public_similar_body"], 2)
+        hidden.check_overlap(records, {"en": frozenset()}, issues)
+        records[0]["text"] = "a different private article with several unrelated tokens"
+        hidden.check_overlap(records, index, issues)
+        self.assertEqual(issues["public_similar_body"], 2)
+        self.assertNotIn("a different private article", repr(hidden._last_overlap))
+
+    def test_hidden_strata_must_leave_a_feasible_three_three_four_allocation(self):
+        def resize(article, size):
+            article["length_bin"] = size
+            text = ("测" + article["id"]) * {"short": 310, "medium": 620, "longer": 1210}[size]
+            article["paragraphs"][0]["text"] = text
+            article["presented_text_sha256"] = gate.digest(text.encode())
+
+        for moves in ([(12, "short"), (30, "medium")],
+                      [(12, "short"), (13, "short"), (14, "short"), (3, "longer")]):
+            bank = synthetic_bank()
+            for n, size in moves:
+                resize(bank["articles"][n], size)
+            issues = gate.audit(bank)["blockers"]
+            self.assertIn("stratum_allocation", issues)
+            for reason in ("stratum_quota", "domain_quota", "length_quota", "length_bin_mismatch"):
+                self.assertNotIn(reason, issues)
+
     def test_formal_admission_requires_full_bank_and_response_coverage(self):
         bank = synthetic_bank()
         self.assertTrue(runner.bank_info("fixture", bank)["formal_eligible"])

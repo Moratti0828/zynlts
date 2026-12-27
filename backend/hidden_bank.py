@@ -3,17 +3,18 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timezone, timedelta
 from functools import lru_cache
 import hashlib
+import html
 import json
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from .bank_fields import DIMENSIONS, exact_text, unique_fields
 from .question_text import public_prompt
 from .shortcut_audit import blockers
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-ADMISSION_VERSION = "reading-hidden-bank-v1"
+ADMISSION_VERSION = "reading-hidden-bank-v2"
 
 
 def load(path):
@@ -22,6 +23,44 @@ def load(path):
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+def source_urls(value):
+    """Ignore navigation fragments and tracking tags, retain article identifiers."""
+    if not isinstance(value, str) or re.search(r"[\s\\\x00-\x1f]", value):
+        return set()
+    try:
+        url = urlsplit(value)
+        host = (url.hostname or "").rstrip(".")
+        if not host or url.scheme not in ("http", "https") or url.username is not None:
+            return set()
+        port = url.port
+    except ValueError:
+        return set()
+    query = sorted((k, v) for k, v in parse_qsl(url.query, keep_blank_values=True)
+                   if not k.casefold().startswith("utm_") and k.casefold() not in ("gclid", "fbclid"))
+    return {(host, port if port not in (80, 443) else None, url.path.rstrip("/"), tuple(query))}
+
+
+def bodies(article):
+    presented = "\n\n".join(p if isinstance(p, str) else p["text"] for p in article.get("paragraphs", []))
+    return {exact_text(text) for text in (article.get("text"), presented) if text}
+
+
+def shingles(text, lang):
+    """Same five-unit screen as audit_candidate_pool, after Unicode normalization."""
+    units = re.findall(r"\b[\w'-]+\b", text) if lang == "en" else re.sub(r"\s+", "", html.unescape(text))
+    if lang == "zh":
+        return frozenset(units[i:i + 5] for i in range(len(units) - 4))
+    return frozenset(" ".join(units[i:i + 5]) for i in range(len(units) - 4))
+
+
+def overlaps(a, b):
+    small, large = sorted((len(a), len(b)))
+    if not small or 5 * small < 2 * large:
+        return False
+    common = len(a & b)
+    return 100 * common >= 65 * (small + large - common) or 100 * common >= 85 * small
 
 
 def keys(article):
@@ -33,17 +72,18 @@ def keys(article):
     hashes = {article.get(k) for k in ("sha256", "presented_text_sha256", "source_text_sha256",
                                        "source_raw_sha256", "raw_sha256")}
     # Raw source and model-visible paragraphs can differ (excerpts, older schemas).
-    presented = "\n\n".join(p if isinstance(p, str) else p["text"] for p in article.get("paragraphs", []))
-    for text in (article.get("text"), presented):
-        if text:
-            hashes.add(digest(exact_text(text).encode()))
-    url = urlsplit(article.get("source_url", ""))
-    urls = {(url.hostname, url.path.rstrip("/"), url.query)} if url.hostname else set()
+    for text in bodies(article):
+        hashes.add(digest(text.encode()))
+    urls = source_urls(article.get("source_url"))
     return {"identity": {exact_text(x) for x in ids if x}, "url": urls,
             "text_or_source": {x.lower() for x in hashes if x}}
 
 
 def public_index():
+    return public_material()[0]
+
+
+def public_material():
     # Explicit inputs make a partial checkout fail closed instead of silently shrinking the exclusions.
     paths = ["corpus.json", "diagnostics/dev-counterfactual-20261020.json",
              "annotation/development-selection-20261013.json", "annotation/dev-pilot-v2.json",
@@ -64,29 +104,70 @@ def public_index():
 @lru_cache(maxsize=1)
 def _public_index(banks, references, candidates, signature):
     known = defaultdict(set)
+    texts = defaultdict(set)
+
+    def register(article):
+        for category, values in keys(article).items():
+            known[category].update(values)
+        if article.get("language") in ("zh", "en"):
+            texts[article["language"]].update(bodies(article))
+
     required = set()
     for path in banks:
         obj = load(path)
         for article in obj["records"] if "records" in obj else obj["articles"]:
             required.update(article.get("related_candidates_blocked_from_hidden_split", []))
             required.update(article.get("provisional_hidden_split_block_candidate_ids", []))
-            for category, values in keys(article).items():
-                known[category].update(values)
-    for path in references:
+            register(article)
+    for path, lang in zip(references, ("zh", "en"), strict=True):
         for topic in load(path)["data"]:
             for p in topic["paragraphs"]:
-                known["text_or_source"].add(digest(exact_text(p["context"]).encode()))
+                text = exact_text(p["context"])
+                texts[lang].add(text)
+                known["text_or_source"].add(digest(text.encode()))
     # A flagged candidate may be submitted under a new cluster or article ID.
     blocked = known["identity"].copy()
     for path in candidates:
         for row in load(path)["captures"]:
             required.discard(row["id"])
             if exact_text(row["id"]) in blocked:
-                for category, values in keys(row).items():
-                    known[category].update(values)
+                register(row)
     if required:
         raise ValueError('Missing blocked candidate metadata')
-    return {k: frozenset(values) for k, values in known.items()}
+    return ({k: frozenset(values) for k, values in known.items()},
+            {lang: frozenset(values) for lang, values in texts.items()})
+
+
+_last_overlap = None
+
+
+def check_overlap(records, texts, issues):
+    """Retain only a digest and aggregate counts between progress updates."""
+    global _last_overlap
+    data = [(r["language"], sorted(bodies(r))) for r in records]
+    stamp = digest(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
+    cached = _last_overlap
+    if cached is not None and cached[0] is texts and cached[1] == stamp:
+        issues.update(cached[2])
+        return
+    counts = Counter()
+    for lang in ("zh", "en"):
+        signatures = [(i, shingles(text, lang)) for i, (language, parts) in enumerate(data)
+                      if language == lang for text in parts]
+        reused, matched = set(), set()
+        for index, (i, s) in enumerate(signatures):
+            if any(i != j and overlaps(s, t) for j, t in signatures[:index]):
+                reused.add(i)
+        if signatures:
+            for text in texts[lang]:
+                other = shingles(text, lang)
+                matched.update(i for i, s in signatures if i not in matched and overlaps(s, other))
+        if matched:
+            counts["public_similar_body"] += len(matched)
+        if reused:
+            counts["reused_similar_body"] += len(reused)
+    _last_overlap = texts, stamp, counts
+    issues.update(counts)
 
 
 def check_questions(article, issues):
@@ -140,14 +221,40 @@ def check_strata(records, spec, issues):
         issues["length_quota"] = 1
     if any(n > 4 for n in strata.values()):
         issues["stratum_quota"] = 1
+    # Can the hidden subset still be completed with ten development articles
+    # per language? Each domain may assign its fourth slot to just one bin.
+    for lang in spec["languages"]:
+        forced = Counter()
+        for d in domains:
+            bins = [size for size in lengths[lang] if strata[lang, d, size] == 4]
+            if len(bins) > 1:
+                issues["stratum_allocation"] = 1
+            forced.update(bins)
+        if any(n > lengths["per_language_per_bin"] - 3 * len(domains) for n in forced.values()):
+            issues["stratum_allocation"] = 1
     return {"observed": len(strata), "singletons": sum(n == 1 for n in strata.values())}
+
+
+def nonempty(value):
+    return isinstance(value, str) and bool(exact_text(value))
+
+
+def first_evidence(article, first):
+    # A release date and a last-updated timestamp are not first-publication evidence.
+    evidence = article.get("date_evidence")
+    if not isinstance(evidence, dict) or evidence.get("field") != "first_published_at":
+        return False
+    value = evidence.get("value")
+    if not nonempty(evidence.get("kind")) or not nonempty(value):
+        return False
+    return datetime.fromisoformat(value).date() == first
 
 
 def audit_records(records):
     raw = (DATA / "benchmark-spec-v2.json").read_bytes()
     spec = json.loads(raw, object_pairs_hook=unique_fields)
     targets = spec["targets"]
-    known = public_index()
+    known, texts = public_material()
     issues = Counter()
     if records is None:
         issues["no_private_bank_supplied"] = 1
@@ -173,7 +280,11 @@ def audit_records(records):
         agency = exact_text(article.get("agency_group") or article.get("source_name") or "")
         if agency:
             agencies[agency] += 1
-        if not agency or not signatures["url"] or not article.get("rights"):
+        rights = article.get("rights")
+        if isinstance(rights, dict):
+            rights = rights.get("license") or rights.get("terms")
+        if (not agency or not signatures["url"] or not nonempty(rights)
+                or not nonempty(article.get("source_cluster_id"))):
             issues["incomplete_source"] += 1
         try:
             published = date.fromisoformat(article["published_at"])
@@ -181,7 +292,7 @@ def audit_records(records):
                 issues["future_publication"] += 1
             first = date.fromisoformat(article["first_published_at"])
             floor = date.fromisoformat(spec["temporal_policy"]["article_first_publication_after"])
-            if not floor < first <= published <= today or not article.get("date_evidence"):
+            if not floor < first <= published <= today or not first_evidence(article, first):
                 issues["publication_date_unverified"] += 1
         except (KeyError, TypeError, ValueError):
             issues["publication_date_unverified"] += 1
@@ -198,6 +309,7 @@ def audit_records(records):
 
     strata = None
     if records:
+        check_overlap(records, texts, issues)
         strata = check_strata(records, spec, issues)
         issues.update(blockers(records))
         if any(languages[l] != targets["test_per_language"] for l in spec["languages"]):
