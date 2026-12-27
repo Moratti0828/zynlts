@@ -68,6 +68,7 @@ def main(argv=None):
             ('peer-history', [sys.executable, '-B', '-S', 'scripts/verify_peer_history.py']),
             ('iteration-history', [sys.executable, '-B', '-S', 'scripts/verify_iteration.py', '--current',
                                    '--check', 'evidence/milestones/iteration.json']),
+            ('milestone-bytes', [sys.executable, '-B', '-S', 'scripts/rebuild_milestones.py']),
             ('milestone-history', [sys.executable, '-B', '-S', 'scripts/trace_milestones.py']),
             ('source-history', [sys.executable, '-B', '-S', 'scripts/verify_provenance.py', '--require-history']),
             ('exp001-original', [sys.executable, '-B', '-S', 'scripts/verify_exp001.py', '--history',

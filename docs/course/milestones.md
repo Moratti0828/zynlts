@@ -48,3 +48,17 @@ python3 -B -S scripts/trace_milestones.py --archives /path/to/output --zip /path
 同一份记录中的 final_metadata_sync 更新了规约，post_corpus_report_sync 再次同步了执行文档。两份文件的最终摘要均与[平台验收表](../../output/platform-v2-verification-20261013.json)相符。其余旧代码中，Git 首次入库时的五个差异文件为 benchmark_v2.py、experiment_v2.py、server.py、app.js 与 styles.css。仅在同步包整体摘要和每份成员校验通过后，脚本才报告跨来源核实 16/16。
 
 [10 月 20 日交付](../../output/delivery-20261020.json)中的 2,064 次模型尝试与[10 月 25 日扩展](../../output/delivery-expansion-20261025.json)标记的上一轮次数一致。新一轮为 1,862 次，合计 3,926 次。扩展交付文件的摘要还可按[同步清单](../../output/delivery-sync-manifest-20261025.json)核查。这些数字记录调用次数，不代表独立题目数。
+
+## 从公开 Git 还原两个应用版本
+
+[行级差异](../../evidence/milestones/source-deltas.json)来自原交付 ZIP 和部署包中 backend、frontend 下的应用文件。完整克隆现在可以在内存中还原 10 月 13 日的 10 份应用文件，再还原 10 月 11 日的 6 份。每份都逐字节比对首次入库时已有的 SHA-256。由此可以独立核对 10 月 13 日验收的全部 16 项，其中 11 项直接取自首次提交，另外 5 项来自还原结果。无需访问旧服务器或取得完整私包。
+
+```sh
+python3 -B -S scripts/rebuild_milestones.py
+python3 -B -S scripts/rebuild_milestones.py --diff backend/server.py
+python3 -B -S scripts/rebuild_milestones.py --diff backend/experiment_v2.py
+```
+
+第一条只列路径、接口和验收计数。第二条可看到早期运行接口、v2 题库与续跑、现场演示入口依次加入。第三条可在最后一段看到固定 8192 改为检查用户窗口与原生上限，以及对公开参考材料的模式限制。未收录在上一版清单的文件从空内容比较。脚本既不写回工作区，也不运行历史程序。
+
+每组变更保存原始行的起止位置和替换文本，左闭右开，从 0 编号。首次入库的 app.js 先统一为 LF，再用差异恢复历史混合换行。最终比较使用原始字节而非归一化文本。路径取自固定版本清单。差异包仅涵盖应用文件，不含模型文件、部署环境、私有采集包和访问凭据。这些文件可核对当时记录的实现差异，不能补出当时的 Git 提交或证明推送时间。

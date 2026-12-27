@@ -1,0 +1,654 @@
+{
+  "20261013": {
+    "backend/__init__.py": [
+      [
+        1,
+        5,
+        []
+      ]
+    ],
+    "backend/benchmark_v2.py": [
+      [
+        49,
+        50,
+        []
+      ],
+      [
+        57,
+        58,
+        [
+          "        overlap = sum((Counter(predicted) & Counter(gold)).values())\n"
+        ]
+      ]
+    ],
+    "backend/corpus_workspace.py": [
+      [
+        113,
+        116,
+        [
+          "    for path in sorted(boundary.glob(\"*-v2.json\")):\n"
+        ]
+      ],
+      [
+        121,
+        126,
+        []
+      ]
+    ],
+    "backend/experiment_v2.py": [
+      [
+        21,
+        22,
+        [
+          "RUNNER_VERSION = \"reading-runner-v2.1-attempt-log-20261013\"\n"
+        ]
+      ],
+      [
+        139,
+        142,
+        []
+      ],
+      [
+        145,
+        146,
+        [
+          "    if (not isinstance(mids, list) or not 1 <= len(mids) <= 8 or not all(isinstance(m, str) for m in mids) or len(set(mids)) != len(mids) or\n"
+        ]
+      ],
+      [
+        147,
+        148,
+        [
+          "        raise ValueError(\"请选择1至8个不重复模型及有效文章\")\n"
+        ]
+      ],
+      [
+        171,
+        174,
+        []
+      ],
+      [
+        187,
+        190,
+        []
+      ],
+      [
+        200,
+        201,
+        [
+          "        \"max_tokens\": maxt, \"temperature\": temp, \"seed\": 42, \"num_ctx\": 8192,\n"
+        ]
+      ]
+    ],
+    "backend/scoring.py": [],
+    "backend/server.py": [
+      [
+        24,
+        25,
+        [
+          "from . import experiment_v2\n"
+        ]
+      ],
+      [
+        118,
+        119,
+        [
+          "def model_status(model):\n"
+        ]
+      ],
+      [
+        122,
+        123,
+        [
+          "            tags = request_json(model[\"base_url\"] + \"/api/tags\", timeout=5).get(\"models\", [])\n"
+        ]
+      ],
+      [
+        426,
+        428,
+        []
+      ],
+      [
+        523,
+        526,
+        []
+      ]
+    ],
+    "backend/token_budget.py": [],
+    "frontend/app.js": [
+      [
+        6,
+        7,
+        []
+      ],
+      [
+        42,
+        61,
+        [
+          "  Object.assign(state, {banks:[],bank:null,bankId:'',bankLoading:false,bankError:'',v2Article:'',v2Models:new Set(),v2Articles:new Set(),v2DraftAccepted:false,resultLanguage:'all',v2Config:{mode:'with_context',strict_time:true,strict_budget:false,question_limit:16,temperature:0,max_tokens:512,bootstrap_repetitions:200}});\n"
+        ]
+      ],
+      [
+        77,
+        78,
+        [
+          "      throw new Error(message);\n"
+        ]
+      ],
+      [
+        109,
+        111,
+        [
+          "      state.v2Models = new Set(available.slice(0,2).map((m) => m.id));\n"
+        ]
+      ],
+      [
+        120,
+        121,
+        []
+      ],
+      [
+        132,
+        133,
+        [
+          "    state.route = ['overview','library','workspace','experiment','v2experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'overview';\n"
+        ]
+      ],
+      [
+        137,
+        138,
+        []
+      ],
+      [
+        143,
+        144,
+        []
+      ],
+      [
+        146,
+        147,
+        [
+          "    const items = [['overview','概览'],['library','演示题库'],['workspace','题库建设'],['v2experiment','新版实验（开发）'],['experiment','历史实验 v1'],['models','模型管理'],['methodology','评价方法']];\n"
+        ]
+      ],
+      [
+        154,
+        310,
+        [
+          "    if (!state.loaded) return;\n",
+          "    const views = {overview:renderOverview,library:renderLibrary,workspace:renderWorkspace,experiment:renderExperiment,v2experiment:renderV2Experiment,run:renderRun,models:renderModels,methodology:renderMethodology};\n",
+          "    main.innerHTML = globalErrors() + views[state.route]();\n"
+        ]
+      ],
+      [
+        314,
+        316,
+        [
+          "      const config = r.config || {}; const names = (r.summary || []).map((s) => s.model_name); const modelNames = names.length ? names : (config.model_ids || []).map((id) => state.models.find((m) => m.id === id)?.name || id);\n",
+          "      return `<tr><td><a class=\"run-title\" href=\"#run:${esc(r.id)}\">${esc(r.id)}</a><small>${r.protocol === 'reading-experiment-v2' ? 'v2 · ' + (config.allow_draft ? '开发诊断' : '冻结题库') : 'v1 · 历史评分'} · ${date(r.created_at,true)}</small></td><td>${statusBadge(r.status)}</td><td>${esc(modelNames.slice(0,2).join(' · ') || '—')}${modelNames.length > 2 ? `<small>共 ${modelNames.length} 个模型</small>` : ''}</td>${compact ? '' : `<td>${config.mode === 'no_context' ? '无文章对照' : '提供文章'}<small>${config.strict_time ? '开启时间门槛' : '关闭时间门槛'}</small></td>`}<td class=\"numeric\">${number(r.progress?.done)} <span class=\"muted\">/ ${number(r.progress?.total)}</span></td><td><a class=\"text-link\" href=\"#run:${esc(r.id)}\" aria-label=\"查看实验 ${esc(r.id)}\">${svg('arrow')}</a></td></tr>`;\n"
+        ]
+      ],
+      [
+        437,
+        439,
+        [
+          "      if (changed) { state.v2Articles = new Set((bank.articles || []).map((a) => a.id)); state.v2Article = bank.articles?.[0]?.id || ''; state.v2DraftAccepted = false; state.v2Config.strict_budget = !!bank.formal_eligible; }\n"
+        ]
+      ],
+      [
+        455,
+        457,
+        [
+          "    return !state.busy && !!state.bank && state.v2Models.size > 0 && v2QuestionCount() > 0 && (state.bank.formal_eligible || state.v2DraftAccepted);\n"
+        ]
+      ],
+      [
+        459,
+        461,
+        [
+          "    if (!state.v2Config.strict_time) return '时间门槛关闭，仅适合接口诊断。';\n"
+        ]
+      ],
+      [
+        469,
+        470,
+        [
+          "    const formal = !!bank?.formal_eligible;\n"
+        ]
+      ],
+      [
+        472,
+        473,
+        [
+          "      <div class=\"notice v2-status-notice\"><strong>${formal ? '当前题库已通过冻结契约检查' : '当前是开发诊断，不能作为正式排名'}</strong><br>AI 初审和评分器检查不能代替独立人工审题。现有 v1 历史记录仍保留原评分方式。</div>\n"
+        ]
+      ],
+      [
+        474,
+        480,
+        [
+          "      <div class=\"experiment-grid v2-experiment\"><div class=\"panel setup-panel\"><section class=\"setup-section\"><div class=\"step-heading\"><span class=\"step-number\">01</span><div><h3>选择题库与文章</h3><p>模型调用不发送参考答案；实验保存使用时的正文与金标快照。</p></div></div><label class=\"field\">版本化题库<select id=\"v2-bank\" ${state.bankLoading ? 'disabled' : ''}>${state.banks.length ? state.banks.map((b) => `<option value=\"${esc(b.id)}\" ${state.bankId === b.id ? 'selected' : ''}>${esc(b.id)} · ${esc(b.bank_version || '')}${b.formal_eligible ? ' · 已冻结' : ' · 开发草稿'}</option>`).join('') : '<option value=\"\">尚无新版题库</option>'}</select></label>\n",
+          "      ${state.bankLoading ? '<div class=\"v2-loading\"><span class=\"spinner\"></span>正在读取正文与标注…</div>' : bank ? `<div class=\"v2-bank-meta\"><span class=\"mono\">${esc(bank.bank_version)}</span><span>${articles.length} 篇 · 中文 ${articles.filter((a) => a.language === 'zh').length} / 英文 ${articles.filter((a) => a.language === 'en').length}</span></div><p class=\"footer-hint\">${esc(bank.note || bank.notice || '')}</p><div class=\"article-options\">${articles.map((a) => `<label class=\"article-option\"><input type=\"checkbox\" data-v2-article=\"${esc(a.id)}\" ${state.v2Articles.has(a.id) ? 'checked' : ''}><span class=\"option-content\"><span class=\"option-title\">${esc(a.title)}</span><span class=\"option-meta\" style=\"display:block\">${a.language === 'zh' ? '中文' : '英文'} · ${esc(a.split || '未划分')} · ${esc(annotationLabels[a.annotation_state] || a.annotation_state || '待审')} · 人审 ${number(a.human_review_count)} 人</span></span><span class=\"article-count\">${a.questions?.length ?? a.question_count ?? 0} 题</span></label>`).join('')}</div>${!formal ? `<label class=\"v2-draft-consent\"><input id=\"v2-allow-draft\" type=\"checkbox\" ${state.v2DraftAccepted ? 'checked' : ''}><span>允许运行 AI 草稿。结果仅用于开发诊断，不能视作人工审定的正式金标或模型排名。</span></label>` : ''}` : empty('还没有新版题库','完成版本化的正文、题目和段落证据标注后，再运行实验。')}\n",
+          "      </section><section class=\"setup-section\"><div class=\"step-heading\"><span class=\"step-number\">02</span><div><h3>选择模型</h3><p>使用服务器真实接口；未连接的模型不可选择。</p></div></div>${state.models.length ? `<div class=\"option-grid\">${state.models.map((m) => `<label class=\"model-option\"><input type=\"checkbox\" data-v2-model=\"${esc(m.id)}\" ${state.v2Models.has(m.id) ? 'checked' : ''} ${!m.available ? 'disabled' : ''}><span class=\"option-content\"><span class=\"option-title\">${esc(m.name)}</span><span class=\"option-meta\" style=\"display:block\">${esc(m.model)} · ${date(m.release_date)}</span>${modelBadge(m)}</span></label>`).join('')}</div>` : empty('需要连接模型','在模型管理配置真实推理服务。','<a class=\"button button-small button-secondary\" href=\"#models\">模型管理</a>','models')}\n",
+          "      </section><section class=\"setup-section\"><div class=\"step-heading\"><span class=\"step-number\">03</span><div><h3>设置运行条件</h3><p>问题上限针对每个模型；失败和未完成问题保留在计划分母。</p></div></div><div class=\"segment\"><button type=\"button\" data-v2-mode=\"with_context\" aria-pressed=\"${state.v2Config.mode === 'with_context'}\">提供文章<span>答案与证据</span></button><button type=\"button\" data-v2-mode=\"no_context\" aria-pressed=\"${state.v2Config.mode === 'no_context'}\">无文章对照<span>答案诊断</span></button></div><p class=\"mode-description\">${state.v2Config.mode === 'no_context' ? '无文章对照允许利用已知知识作答；证据成绩不用于与阅读组比较。答对本身不能证明训练污染。' : '提交完整选定文本与问题；模型返回答案、段落 ID、置信度、拒答标记。'}</p><div class=\"field-grid\"><label class=\"field\">每模型题目上限<input type=\"number\" id=\"v2-question-limit\" data-v2-config=\"question_limit\" min=\"1\" max=\"5000\" step=\"1\" value=\"${esc(state.v2Config.question_limit)}\"><small>按题库原始顺序取题，支持未来完整 800 题测试</small></label><label class=\"field\">Temperature<input type=\"number\" data-v2-config=\"temperature\" min=\"0\" max=\"1\" step=\"0.1\" value=\"${esc(state.v2Config.temperature)}\"><small>默认 0，减少随机波动</small></label><label class=\"field\">最大输出 Token<input type=\"number\" data-v2-config=\"max_tokens\" min=\"64\" max=\"2048\" step=\"64\" value=\"${esc(state.v2Config.max_tokens)}\"><small>默认 512；保持比较条件一致</small></label></div><div class=\"toggle-row\"><div class=\"toggle-copy\"><strong>严格时间门槛</strong><p>校验固定模型版本和文章日期。</p></div><label class=\"switch\"><input id=\"v2-strict-time\" type=\"checkbox\" ${state.v2Config.strict_time ? 'checked' : ''} aria-label=\"新版严格时间门槛\"><span class=\"switch-track\"></span></label></div><div class=\"toggle-row\"><div class=\"toggle-copy\"><strong>精确输入预算</strong><p>要求使用匹配 tokenizer 与原生模板，不能用估算代替；正式运行需开启。</p></div><label class=\"switch\"><input id=\"v2-strict-budget\" type=\"checkbox\" ${state.v2Config.strict_budget ? 'checked' : ''} ${formal ? 'disabled' : ''} aria-label=\"要求精确输入预算\"><span class=\"switch-track\"></span></label></div></section></div>\n",
+          "      <aside class=\"panel launch-panel v2-launch-panel\"><span class=\"eyebrow\">真实运行预览</span><h2>${formal ? '使用冻结题库。' : '先验证开发流程。'}</h2><div class=\"launch-summary\"><div class=\"summary-row\"><span>参与模型</span><strong>${state.v2Models.size} 个</strong></div><div class=\"summary-row\"><span>文章</span><strong>${state.v2Articles.size} 篇</strong></div><div class=\"summary-row\"><span>每模型题目</span><strong>${count} 题</strong></div><div class=\"summary-row\"><span>评分身份</span><strong>${formal ? '冻结契约' : 'AI 草稿诊断'}</strong></div><div class=\"summary-row total\"><span>真实请求</span><strong>${calls}<span class=\"small muted\"> 次</span></strong></div></div><button class=\"button button-primary\" data-action=\"launch-v2\" type=\"button\" ${v2CanLaunch() ? '' : 'disabled'}>${state.busy ? '<span class=\"spinner\"></span>正在创建…' : svg('play')+'运行新版实验'}</button><div class=\"notice v2-temporal\">${esc(v2TemporalWarning())}</div><p class=\"launch-footnote\">${!formal && !state.v2DraftAccepted ? '勾选草稿诊断说明后才能运行。' : '保存逐题日志，可取消后续调用；续跑只提交未完成题。'} 不自动下载模型或启动实验。</p></aside></div>\n",
+          "      ${article ? `<section class=\"panel v2-material-panel\"><div class=\"panel-header\"><div><h2>开发材料与参考标注</h2><p>参考答案只在界面和评分端显示。</p></div></div><label class=\"field\">查看文章<select id=\"v2-preview-article\">${articles.map((a) => `<option value=\"${esc(a.id)}\" ${article.id === a.id ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select></label>${renderV2Article(article,'v2-preview',true)}</section>` : ''}\n"
+        ]
+      ],
+      [
+        483,
+        484,
+        [
+          "    return `<div class=\"v2-article\"><h3>${esc(a.title)}</h3><div class=\"article-meta\"><span>${a.language === 'zh' ? '中文' : '英文'}</span><span>发布日期 ${date(a.published_at)}</span><span>${esc(a.scope === 'excerpt' ? '节选' : a.scope || '未声明文本范围')}</span>${a.source_url ? extLink(a.source_url,'来源 ↗') : ''}</div><div class=\"article-body\">${(a.paragraphs || []).map((p) => `<div class=\"article-paragraph v2-paragraph\" id=\"${esc(prefix+'-'+p.id)}\"><span class=\"paragraph-number\">${esc(p.id)}</span><p>${esc(p.text)}</p></div>`).join('')}</div><p class=\"footer-hint\">${esc(a.scope_note || '')}${a.presented_text_sha256 ? '<br>呈现文本 SHA-256 <span class=\"mono\">'+esc(a.presented_text_sha256)+'</span>' : ''}</p>${includeQuestions ? `<div class=\"question-section\"><h3>题目与草稿参考答案 · ${a.questions?.length || 0} 题</h3>${(a.questions || []).map((q) => `<details class=\"question-card\"><summary><span class=\"badge\">${esc(kindLabels[q.kind] || q.kind)}</span><span>${esc(q.prompt)}</span></summary><div class=\"question-answer\"><div class=\"meta\"><span>${esc(dimensionLabels[q.dimension] || q.dimension)}</span><span class=\"mono\">${esc(q.id)}</span><span>人审 ${q.human_reviews?.length || 0} 条</span></div>${q.options ? `<dl class=\"v2-options\">${Object.entries(q.options).map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}<div class=\"answer-block\"><span class=\"answer-label\">参考答案</span><span>${esc(v2Reference(q))}</span></div>${renderV2Evidence(q.evidence_sets?.flat() || [],prefix,'参考证据（点击定位）')}<p class=\"footer-hint\">${esc(q.rubric_note || '')}${q.kind === 'numeric' ? ' · 绝对容差 '+esc(q.absolute_tolerance || '0')+'；单位必须匹配' : ''}</p></div></details>`).join('')}</div>` : ''}</div>`;\n"
+        ]
+      ],
+      [
+        488,
+        493,
+        []
+      ],
+      [
+        502,
+        509,
+        []
+      ],
+      [
+        513,
+        514,
+        []
+      ],
+      [
+        524,
+        525,
+        [
+          "  }\r\n"
+        ]
+      ],
+      [
+        594,
+        595,
+        []
+      ],
+      [
+        597,
+        598,
+        [
+          "    return `<section class=\"panel v2-language-panel\"><div class=\"panel-header\"><div><span class=\"eyebrow\">${language === 'zh' ? 'CHINESE' : 'ENGLISH'} · 分语言报告</span><h2>${label}阅读表现</h2><p>各题型使用自己的计划分母；没有适用题显示“—”。</p></div></div>${activeModels.length ? `<div class=\"table-wrap\"><table class=\"data-table v2-metric-table\"><thead><tr><th>模型 / 完成情况</th>${v2MetricDefinitions.map(([,title]) => `<th class=\"numeric\">${esc(title)}</th>`).join('')}</tr></thead><tbody>${activeModels.map((id) => {\n"
+        ]
+      ],
+      [
+        603,
+        604,
+        [
+          "    }).join('')}</tbody></table></div><p class=\"metric-table-note\">短答 F1：中文按字符、英文按词进行本项目规范化。证据 EM 要求恰好覆盖一套审定支持链，多引和漏引均失败。调用、格式失败与未完成题计零；错误拒答低也可能源于失败，应结合完成率和答案成绩。</p><details class=\"raw-details\" data-detail=\"v2-kinds-${language}\" ${state.openDetails.has('v2-kinds-'+language) ? 'open' : ''}><summary>查看题型、辅助指标与文章数</summary><div class=\"table-wrap\"><table class=\"data-table\"><thead><tr><th>模型</th><th>题型</th><th class=\"numeric\">计划题 / 文章</th><th class=\"numeric\">失败 / 未完成</th><th class=\"numeric\">有效输出率</th><th class=\"numeric\">严格答案正确率</th></tr></thead><tbody>${activeModels.flatMap((id) => Object.entries(summaries[id][language].by_question_kind || {}).filter(([,s]) => s.planned_questions).map(([kind,s]) => `<tr><td>${esc(run.snapshots?.models?.find((m) => m.id === id)?.name || id)}</td><td>${esc(kindLabels[kind] || kind)}</td><td class=\"numeric\">${number(s.planned_questions)} / ${number(s.articles)}</td><td class=\"numeric\">${number(s.errors)}</td><td class=\"numeric\">${pct(s.valid_output_rate)}</td><td class=\"numeric\">${pct(s.strict_answer_accuracy)}</td></tr>`)).join('')}</tbody></table></div><p class=\"metric-table-note\">联合成功率、六维宏平均 U、Brier 和覆盖率属于补充观测，不组成公认的阅读总分。</p><pre>${esc(JSON.stringify(Object.fromEntries(activeModels.map((id) => [id,{articles:summaries[id][language].articles,supplemental_metrics:summaries[id][language].supplemental_metrics,brier_answer:summaries[id][language].brier_answer,brier_effective_n:summaries[id][language].brier_effective_n,valid_output_rate:summaries[id][language].valid_output_rate}])),null,2))}</pre></details>` : empty(`没有${label}计分材料`,'本次计划中没有此语言的问题，不能据此报告其阅读能力。','','methodology')}</section>`;\n"
+        ]
+      ],
+      [
+        609,
+        610,
+        []
+      ],
+      [
+        614,
+        616,
+        [
+          "    return `<div class=\"page-heading run-header\"><div><span class=\"eyebrow\">READING EXPERIMENT V2 · ${draft ? '开发诊断' : '冻结题库实验'}</span><h1>回答、证据，各自验证。</h1><div class=\"run-meta\"><span class=\"mono\">${esc(run.id)}</span><span>${date(run.created_at,true)}</span>${statusBadge(run.status)}</div><div class=\"run-meta\"><span>${noContext ? '无文章对照' : '提供文章'}</span><span>题库 ${esc(config.bank_id || bank.id || bank.bank_version || '—')}</span><span>Temperature ${esc(config.temperature ?? '—')}</span><span>输出 ${esc(config.max_tokens ?? '—')} Tokens</span></div></div><div class=\"actions\">${isActive(run) ? '<button type=\"button\" class=\"button button-danger\" data-action=\"cancel-run\">取消后续调用</button>' : canResume ? '<button type=\"button\" class=\"button button-primary\" data-action=\"resume-v2\" '+(state.busy ? 'disabled' : '')+'>'+svg('play')+'续跑未完成题</button>' : ''}<button type=\"button\" class=\"button button-secondary button-small\" data-export=\"json\">${svg('download')}JSON</button><button type=\"button\" class=\"button button-secondary button-small\" data-export=\"csv\">${svg('download')}CSV</button></div></div>\n",
+          "      <div class=\"notice v2-status-notice\"><strong>${draft ? 'AI 草稿成绩，仅用于开发诊断' : '冻结题库成绩，须保留实际审题与版本证据'}</strong><br>${draft ? '这些参考答案没有完成独立人工审题。页面上的分数是此次真实回答的诊断结果，不能解释为正式模型排名。' : '根据当前冻结题库计分；中文与英文分别解释，未纳入自行设定的统一阅读总分。'}${noContext ? '<br>无文章组仅提供答案诊断；不评价证据，不与有文章组的联合指标作能力排名。' : ''}</div>\n"
+        ]
+      ],
+      [
+        618,
+        619,
+        [
+          "      <div class=\"run-score-grid\">${stat('已记录响应',number(results.length),'实际响应或明确错误记录','experiment','次')}${stat('调用 / 格式错误',number(errors),'计零并保留，不通过重试删除','methodology','次')}${stat('尚未完成',number(Math.max(0,total-done)),'仍保留在计划分母；支持续跑','clock','次')}${stat('固定文章',number(bank.articles?.length || 0),'正文、题目与段落 ID 留在快照','library','篇')}</div>\n"
+        ]
+      ],
+      [
+        626,
+        629,
+        [
+          "  function renderV2Result(r, index) {\n",
+          "    const article = state.run?.snapshots?.bank?.articles?.find((a) => a.id === r.article_id);\n"
+        ]
+      ],
+      [
+        636,
+        640,
+        [
+          "    const noContext = state.run?.config?.mode === 'no_context';\n",
+          "    return `<article class=\"result-card\"><div class=\"result-card-header\"><div><h3>${esc(r.question || q.prompt || r.question_id)}</h3><div class=\"result-meta\"><span class=\"badge\">${esc(kindLabels[r.kind || q.kind] || r.kind || q.kind || '')}</span><span>${esc(dimensionLabels[r.dimension || q.dimension] || '')}</span><span>${esc(state.run?.snapshots?.models?.find((m) => m.id === r.model_id)?.name || r.model_id)}</span><span>${esc(article?.title || r.article_id)}</span><span class=\"mono\">${esc(r.question_id)}</span></div></div>${error ? '<span class=\"badge badge-danger\">调用 / 格式错误</span>' : `<div class=\"result-score\"><span>答案<strong>${metrics.answer_correct ? '正确' : '未正确'}</strong></span>${!noContext && (r.kind || q.kind) !== 'unanswerable' ? `<span>证据 EM<strong>${pct(metrics.evidence_exact)}</strong></span><span>证据 F1<strong>${pct(metrics.evidence_f1)}</strong></span>` : ''}</div>`}</div><div class=\"result-content\">${error ? `<div class=\"notice error\" role=\"alert\">${esc(error)}</div>` : `<div class=\"answer-comparison\"><div><span class=\"answer-label\">模型回答${response.abstain ? ' · 拒答' : ''}</span><div class=\"answer-copy\">${esc(answer || (response.abstain ? '模型选择拒答。' : '空答案'))}${response.unit ? ' '+esc(response.unit) : ''}</div>${!noContext ? renderV2Evidence(predictedIds,prefix,'模型段落证据（点击定位）') : ''}</div><div><span class=\"answer-label\">${state.run?.config?.allow_draft ? 'AI 草稿参考答案' : '参考答案'}</span><div class=\"answer-copy\">${esc(v2Reference(q))}</div>${!noContext ? renderV2Evidence(q.evidence_sets?.flat() || [],prefix,'参考支持链（点击定位）') : ''}${q.options ? `<dl class=\"v2-options\">${Object.entries(q.options).map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}</div></div><div class=\"confidence-row\"><span>置信度 ${pct(response.confidence ?? r.confidence)}</span><span>耗时 ${decimal(r.latency_s,2)} 秒</span><span>短答 F1 ${pct(metrics.short_token_f1)}</span><span>联合成功 ${noContext || (r.kind || q.kind) === 'unanswerable' ? '不适用' : pct(metrics.joint_success)}</span></div>`}\n"
+        ]
+      ],
+      [
+        648,
+        649,
+        [
+          "  }\r\n"
+        ]
+      ],
+      [
+        667,
+        671,
+        [
+          "  async function exportRun(format) {\n",
+          "    if (!state.run) return;\n",
+          "    const button = $(`[data-export=\"${format}\"]`); if (button) button.disabled = true;\n",
+          "    try { const base = state.run.protocol === 'reading-experiment-v2' ? '/api/v2/runs' : '/api/runs'; const blob = await api(`${base}/${encodeURIComponent(state.run.id)}/export?format=${format}`,{blob:true}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${state.run.id}.${format}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); toast(`${format.toUpperCase()} 实验记录已导出。`); }\n"
+        ]
+      ],
+      [
+        677,
+        678,
+        [
+          "      ${state.models.length ? `<div class=\"model-list\">${state.models.map((m) => `<article class=\"model-card\"><div class=\"model-card-top\"><div><h3>${esc(m.name)}</h3><div class=\"provider\">${m.provider === 'ollama' ? 'OLLAMA · 本地推理' : 'OPENAI 兼容接口'}</div></div>${modelBadge(m)}</div><dl class=\"model-info\"><dt>模型标识</dt><dd class=\"mono\">${esc(m.model)}</dd><dt>服务地址</dt><dd class=\"mono\">${esc(m.base_url)}</dd><dt>发布日期</dt><dd>${date(m.release_date)} ${m.release_source ? extLink(m.release_source,'核查来源 ↗') : '<span class=\"muted\">来源未声明</span>'}</dd><dt>当前 Digest</dt><dd class=\"mono\">${esc(m.digest || '尚未获取 / 未声明')}</dd><dt>预期版本</dt><dd class=\"mono\">${esc(m.expected_digest || '尚未固定')}</dd><dt>门槛状态</dt><dd><span class=\"badge ${m.temporal_verified ? 'badge-success' : 'badge-gold'}\">${m.temporal_verified ? '版本与日期门槛通过' : '版本或日期待核查'}</span></dd></dl>${m.status && !['ok','ready','available','connected'].includes(m.status) ? `<div class=\"notice ${!m.available ? 'error' : ''}\">${esc(typeof m.status === 'string' ? m.status : JSON.stringify(m.status))}</div>` : ''}</article>`).join('')}</div>` : `<div class=\"panel\" style=\"margin-bottom:23px\">${empty('连接你的第一个模型','配置服务器上已部署的模型。平台不会使用虚构回答。','','models')}</div>`}\n"
+        ]
+      ],
+      [
+        725,
+        731,
+        []
+      ],
+      [
+        752,
+        756,
+        []
+      ],
+      [
+        780,
+        782,
+        [
+          "    if (el.dataset.v2Model) { if (el.checked) state.v2Models.add(el.dataset.v2Model); else state.v2Models.delete(el.dataset.v2Model); updateV2Preview(); }\n"
+        ]
+      ],
+      [
+        784,
+        785,
+        []
+      ],
+      [
+        806,
+        807,
+        [
+          "  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.route === 'run' && isActive(state.run) && !pollTimer) loadRun(state.routeId); });\n"
+        ]
+      ]
+    ],
+    "frontend/index.html": [
+      [
+        15,
+        16,
+        [
+          "      <a class=\"brand\" href=\"#overview\" aria-label=\"阅见首页\">\n"
+        ]
+      ],
+      [
+        29,
+        30,
+        [
+          "        <div class=\"breadcrumb\">研究工作台 <span>/</span> <strong id=\"page-label\">概览</strong></div>\n"
+        ]
+      ],
+      [
+        32,
+        33,
+        [
+          "      <main id=\"main\" tabindex=\"-1\"><div class=\"loading-screen\"><span class=\"spinner\"></span><p>正在读取题库与实验记录…</p></div></main>\n"
+        ]
+      ]
+    ],
+    "frontend/styles.css": [
+      [
+        16,
+        145,
+        []
+      ]
+    ]
+  },
+  "20261011": {
+    "backend/__init__.py": [],
+    "backend/scoring.py": [],
+    "backend/server.py": [
+      [
+        11,
+        12,
+        []
+      ],
+      [
+        23,
+        25,
+        []
+      ],
+      [
+        33,
+        34,
+        [
+          "APP_VERSION = \"1.1.0\"\n"
+        ]
+      ],
+      [
+        113,
+        115,
+        [
+          "            run.update(status=\"interrupted\", finished_at=now(), error=\"服务重启中断了实验；已有结果已保留，请新建实验复跑。\")\n"
+        ]
+      ],
+      [
+        433,
+        456,
+        []
+      ],
+      [
+        461,
+        462,
+        [
+          "                return self.json({\"runs\": [{k: v for k, v in r.items() if k not in {\"results\", \"snapshots\"}} for r in runs]})\n"
+        ]
+      ],
+      [
+        468,
+        471,
+        []
+      ],
+      [
+        513,
+        516,
+        [
+          "            if length > 2_000_000 or length < 0:\n",
+          "                raise ValueError(\"请求体大小无效或超过2MB\")\n"
+        ]
+      ],
+      [
+        521,
+        528,
+        []
+      ]
+    ],
+    "frontend/app.js": [
+      [
+        8,
+        9,
+        []
+      ],
+      [
+        10,
+        11,
+        []
+      ],
+      [
+        40,
+        45,
+        [
+          "  const state = {health:null, models:[], articles:[], runs:[], methodology:'', loaded:false, errors:[], route:'overview', routeId:'', search:'', selectedArticle:'', selectedModels:new Set(), selectedArticles:new Set(), config:{mode:'with_context',strict_time:true,question_limit:4,temperature:0,max_tokens:512}, run:null, resultModel:'all', resultView:'all', busy:false, runLoading:false, runError:'', openDetails:new Set()};\n"
+        ]
+      ],
+      [
+        73,
+        74,
+        [
+          "    const paths = ['/api/health','/api/models','/api/articles','/api/runs','/api/methodology'];\n"
+        ]
+      ],
+      [
+        75,
+        76,
+        [
+          "    const labels = ['平台状态','模型列表','文章题库','实验记录','方法文档'];\n"
+        ]
+      ],
+      [
+        77,
+        78,
+        [
+          "      if (result.status === 'rejected') { state.errors.push(`${labels[i]}：${result.reason.message}`); if (!i) state.health = null; return; }\n"
+        ]
+      ],
+      [
+        84,
+        86,
+        []
+      ],
+      [
+        90,
+        91,
+        []
+      ],
+      [
+        98,
+        100,
+        []
+      ],
+      [
+        111,
+        112,
+        [
+          "    state.route = ['overview','library','experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'overview';\n"
+        ]
+      ],
+      [
+        114,
+        115,
+        []
+      ],
+      [
+        119,
+        121,
+        []
+      ],
+      [
+        123,
+        125,
+        [
+          "    const items = [['overview','概览'],['library','文章题库'],['experiment','测评实验'],['models','模型管理'],['methodology','评价方法']];\n",
+          "    const active = state.route === 'run' ? 'experiment' : state.route;\n"
+        ]
+      ],
+      [
+        132,
+        133,
+        [
+          "    const views = {overview:renderOverview,library:renderLibrary,experiment:renderExperiment,run:renderRun,models:renderModels,methodology:renderMethodology};\n"
+        ]
+      ],
+      [
+        139,
+        140,
+        [
+          "      return `<tr><td><a class=\"run-title\" href=\"#run:${esc(r.id)}\">${esc(r.id)}</a><small>${date(r.created_at,true)}</small></td><td>${statusBadge(r.status)}</td><td>${esc(modelNames.slice(0,2).join(' · ') || '—')}${modelNames.length > 2 ? `<small>共 ${modelNames.length} 个模型</small>` : ''}</td>${compact ? '' : `<td>${config.mode === 'no_context' ? '无上下文对照' : '提供文章'}<small>${config.strict_time ? '开启时间门槛' : '关闭时间门槛'}</small></td>`}<td class=\"numeric\">${number(r.progress?.done)} <span class=\"muted\">/ ${number(r.progress?.total)}</span></td><td><a class=\"text-link\" href=\"#run:${esc(r.id)}\" aria-label=\"查看实验 ${esc(r.id)}\">${svg('arrow')}</a></td></tr>`;\n"
+        ]
+      ],
+      [
+        149,
+        152,
+        [
+          "      <section class=\"hero\"><div><span class=\"eyebrow\">从真实文本，得到真实结果</span><h1>把“读懂”变成<br>可验证的证据。</h1><p>向模型提供文章，检查事实、推理与拒答表现。每个分数都能回到原始回答、标准答案和文章证据。</p><a class=\"button button-primary\" href=\"#experiment\">${svg('play')}创建测评实验 ${svg('arrow')}</a></div><div class=\"hero-diagram\"><span class=\"diagram-label\">时间隔离的实验设计</span><div class=\"timeline\"><span class=\"timeline-point\"></span><span class=\"timeline-event\"><strong>模型发布</strong>锁定版本与日期</span><span class=\"timeline-line\"></span><span class=\"timeline-event\"><strong>文章发布</strong>选择更新的文本</span><span class=\"timeline-line\"></span><span class=\"timeline-event\"><strong>现场测评</strong>保存逐题证据</span></div><p>发布日可作为训练完成的保守上界；<br>通过日期门槛仍不等于完全排除数据污染。</p></div></section>\n",
+          "      <div class=\"stat-grid\">${stat('文章题库',number(state.articles.length),'已保存来源与原文','library','篇')}${stat('阅读问题',number(totalQuestions),'含标准答案与证据','methodology','题')}${stat('已连接模型',number(state.models.filter((m) => m.available).length),`共配置 ${state.models.length} 个模型`,'models','个')}${stat('已完成实验',number(done),`共保存 ${state.runs.length} 次实验记录`,'experiment','次')}</div>\n"
+        ]
+      ],
+      [
+        159,
+        160,
+        [
+          "    return `${heading('CORPUS & EVIDENCE','文章题库','每篇文章都有来源、发布日期与可核对的标准答案。','<button class=\"button button-secondary\" type=\"button\" data-action=\"import\">'+svg('plus')+'导入题库 JSON</button>')}\n"
+        ]
+      ],
+      [
+        167,
+        204,
+        []
+      ],
+      [
+        251,
+        333,
+        []
+      ],
+      [
+        355,
+        356,
+        []
+      ],
+      [
+        363,
+        364,
+        []
+      ],
+      [
+        381,
+        452,
+        []
+      ],
+      [
+        473,
+        474,
+        [
+          "    try { const blob = await api(`/api/runs/${encodeURIComponent(state.run.id)}/export?format=${format}`,{blob:true}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${state.run.id}.${format}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); toast(`${format.toUpperCase()} 实验记录已导出。`); }\n"
+        ]
+      ],
+      [
+        511,
+        514,
+        [
+          "    const cards = [['EXACT MATCH','精确匹配 EM','对规范化后的答案做精确比较。适合有明确答案的事实题；同义表述可能被判为不匹配。'],['ANSWER F1','答案 F1','比较预测与标准答案的字符或词元重合，综合精确率与召回率。它衡量答案重合度，无法独立判断推理质量。'],['EVIDENCE F1','证据 F1','比较模型引用与标准原文证据的重合。与答案分数一起看，区分“答对”与“找到依据”。'],['ABSTENTION','拒答准确率','核对模型是否在不可回答题上拒答，以及在可回答题上尝试回答。防止模型在文章缺乏证据时编造。'],['CALIBRATION','Brier 分数','用置信度与实际正确性的平方误差检查校准。越低越好；小题库上的结果容易波动。'],['EFFICIENCY','耗时与用量','保存每次调用的耗时、输入与输出 token，并报告平均值和 P95。不同硬件与服务负载会影响比较。']];\n",
+          "    return `${heading('MEASUREMENT & LIMITS','评价方法','把指标定义、实验假设和局限一起写进报告。')}<p class=\"method-intro\">“阅读能力”包含获取信息、整合推理、概括与证据意识。单一分数无法覆盖所有能力。这个平台以文章问题为单位，同时记录答案、证据、拒答、置信度与运行成本。当前示例标注由 AI 整理并做静态校验，正式测评前需要独立人工复核。</p><div class=\"metric-grid\">${cards.map(([code,title,description]) => `<article class=\"metric-card\"><div class=\"metric-code\">${code}</div><h3>${title}</h3><p>${description}</p></article>`).join('')}</div><div class=\"notice\" style=\"margin-bottom:24px\"><strong>时间隔离是风险控制，不是无污染证明。</strong>模型发布日早于文章、固定 digest、使用无上下文对照，能减少已见过答案的风险。文章转载、一般知识重合、供应方隐式更新与题目泄露仍需检查；题库标注也需要人工复核。</div><section class=\"panel\"><div class=\"markdown\">${state.methodology ? markdown(state.methodology) : '<p>服务端方法文档暂未提供。请检查 /api/methodology。</p>'}</div></section>`;\n"
+        ]
+      ],
+      [
+        528,
+        541,
+        []
+      ],
+      [
+        550,
+        552,
+        []
+      ],
+      [
+        554,
+        560,
+        []
+      ],
+      [
+        569,
+        570,
+        []
+      ],
+      [
+        573,
+        580,
+        []
+      ],
+      [
+        585,
+        588,
+        []
+      ]
+    ],
+    "frontend/index.html": [],
+    "frontend/styles.css": [
+      [
+        7,
+        16,
+        []
+      ]
+    ]
+  }
+}
