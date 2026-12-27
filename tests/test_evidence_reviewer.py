@@ -65,6 +65,21 @@ class EvidenceReviewerContract(unittest.TestCase):
         self.write({'ok': 1})
         self.assertEqual(self.status(), 'INSUFFICIENT_EVIDENCE')
 
+    def test_matching_hash_cannot_resolve_ambiguous_json(self):
+        for raw in (b'{"ok":false,"ok":true}', b'{"ok":true,"cost":NaN}',
+                    b'{"ok":true,"cost":1e500}', b'{"ok":true,"sub":{"a":1,"a":2}}'):
+            with self.subTest(raw=raw):
+                (self.root / 'result.json').write_bytes(raw)
+                self.contract['evidence']['E1']['sha256'] = hashlib.sha256(raw).hexdigest()
+                self.assertEqual(self.status(), 'INSUFFICIENT_EVIDENCE')
+
+    def test_strict_nested_types_and_genuine_differences(self):
+        self.contract['criteria'][0]['equals'] = [{'checks': [True, 2]}]
+        for value, state in [([1, 2], 'INSUFFICIENT_EVIDENCE'), ([True, 2.0], 'INSUFFICIENT_EVIDENCE'),
+                             ([True], 'FAIL'), ([True, 3], 'FAIL'), ([True, 2], 'PASS')]:
+            self.write({'ok': [{'checks': value}]})
+            self.assertEqual(self.status(), state)
+
     def test_traversal_symlink_and_oversize_are_rejected(self):
         self.contract['evidence']['E1']['path'] = '../private.json'
         self.assertEqual(self.status(), 'INSUFFICIENT_EVIDENCE')

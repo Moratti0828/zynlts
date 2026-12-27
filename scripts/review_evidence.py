@@ -7,18 +7,46 @@ A local contract is not automatically teacher approved. Hashes do not attest ori
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
-VERSION = 'evidence-review-v1'
+VERSION = 'evidence-review-v2'
 LIMIT = 2 * 1024 * 1024
 
 
+def unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('duplicate evidence field')
+    return obj
+
+
+def finite_number(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError('non-finite evidence number')
+    return value
+
+
+def same_types(actual, expected):
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(actual, list):
+        return all(same_types(a, b) for a, b in zip(actual, expected))
+    if isinstance(actual, dict):
+        return all(same_types(actual[k], expected[k]) for k in actual.keys() & expected.keys())
+    return True
+
+
 def read_json(path):
+    if not path.is_file():
+        raise ValueError('expected an ordinary evidence file')
     with path.open('rb') as stream:
         raw = stream.read(LIMIT + 1)
     if len(raw) > LIMIT:
         raise ValueError('evidence exceeds 2 MiB limit')
-    return raw, json.loads(raw)
+    return raw, json.loads(raw, object_pairs_hook=unique_fields, parse_float=finite_number,
+                           parse_constant=finite_number)
 
 
 def review(root, contract):
@@ -56,13 +84,13 @@ def review(root, contract):
             for key in criterion['field']:
                 actual = actual[key]
             expected = criterion['equals']
-            if type(actual) is not type(expected):
+            if not same_types(actual, expected):
                 raise ValueError('assertion value type mismatch')
             row.update(status='PASS' if actual == expected else 'FAIL', evidence_ids=[identity],
                        finding='Recorded field matches the fixed assertion.' if actual == expected else 'Recorded field contradicts the fixed assertion.',
                        observation={'field': criterion['field'], 'actual': actual, 'expected': expected},
                        declared_origin=item.get('declared_origin', 'unknown'))
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        except (OSError, ValueError, KeyError, IndexError, TypeError, RecursionError) as exc:
             row['finding'] = str(exc)
             row['missing_evidence'] = [identity]
             row['suggested_check'] = 'Supply a bounded same-version JSON result with a verified reference; do not infer execution from prose.'
