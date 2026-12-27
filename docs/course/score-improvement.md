@@ -43,6 +43,8 @@
 
 详见docs/defense/walkthrough.md。练习提纲是准备材料，不能直接充当已完成个人能力证明。请实际练习后补自己的解释与操作记录，勿背诵为未经验证的经历。
 
+当前可查[逐项复验](../../evidence/recovery-20261228/README.md)与[主干自动验收](https://github.com/Moratti0828/zynlts/actions/workflows/verify.yml)。
+
 ## 12 月 27 日复查
 
 [对方报告](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/EVALUATION_REPORT.md)中的 90 分针对旧主干 `4359717`。下表沿用该报告的分项以便复查。课件建议权重、同伴评分和教师最终判分分别记录。
@@ -50,6 +52,6 @@
 | 原分项 | 具体缺口 | 已提供的复查依据 | 尚不能据此确认 |
 |---|---|---|---|
 | 规范 28/30 | 仅四次集中提交 | [自基线起的提交记录](https://github.com/Moratti0828/zynlts/compare/4359717...main)按补丁、检查、界面、审核、资料留痕 | 既有四次历史不重写，补记不能还原更早的开发粒度 |
-| 代码与复现 28/30 | 公共版本仍可复现 Q4–Q6 | [原补丁与回执](../../review/findings.md)、[当前回归结果](../../evidence/recheck-20261227/peer-regression.log) | 伙伴尚未独立验证后续全部增强 |
+| 代码与复现 28/30 | 公共版本仍可复现 Q4–Q6 | [原补丁与回执](../../review/findings.md)、[12 月 27 日回归结果](../../evidence/recheck-20261227/peer-regression.log) | 伙伴尚未独立验证后续全部增强 |
 | 功能与数据 17/20 | 选题静默截断占 1 分，人审与隐藏集成熟度占 2 分 | [选题契约与决策](../adr/ADR-003-selection-and-scoring.md)、[双人盲审](human-review.md)、[隐藏集拒绝记录](../../evidence/release-20261227/development-exclusion.json) | 独立人审 0，正式 100 篇 800 题未冻结，题面配对仅测一款模型的四篇材料 |
 | 协作 17/20 | 伙伴栏为空，未入库三轮往来 | [双向时间线](../../review/README.md)、[问题单](../../review/findings.md)、[反向评阅报告](../../review/sparsevision.md) | 对方提出的复评条件须由对方按新版本核实 |

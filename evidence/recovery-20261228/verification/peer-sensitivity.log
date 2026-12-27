@@ -1,0 +1,575 @@
+{
+  "status": "PASS",
+  "baseline": "435971757ea4c573ab1820ad0e0b73cf9ef762c5",
+  "model_calls": 0,
+  "independent_signoff": false,
+  "baseline_peer_rows_matched": 20,
+  "peer_cases": 16,
+  "local_cases": 10,
+  "peer_changed": 11,
+  "local_changed": 5,
+  "peer_changes": [
+    {
+      "line": 5,
+      "case": "R1",
+      "before": {
+        "case": "R1",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1",
+          "q2",
+          "q3"
+        ]
+      },
+      "current": {
+        "case": "R1",
+        "queued": false,
+        "rejected": "显式选题命中 3 道，超过上限 2 道。请减少所选题目或提高上限。",
+        "saved": false
+      }
+    },
+    {
+      "line": 6,
+      "case": "R1",
+      "before": {
+        "case": "R1",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q3",
+          "q2",
+          "q1"
+        ]
+      },
+      "current": {
+        "case": "R1",
+        "queued": false,
+        "rejected": "显式选题命中 3 道，超过上限 2 道。请减少所选题目或提高上限。",
+        "saved": false
+      }
+    },
+    {
+      "line": 7,
+      "case": "R1",
+      "before": {
+        "case": "R1",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1",
+          "q2"
+        ]
+      },
+      "current": {
+        "case": "R1",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ]
+        ],
+        "recorded": [
+          "q1",
+          "q2"
+        ],
+        "selected": [
+          "q1",
+          "q2"
+        ]
+      }
+    },
+    {
+      "line": 8,
+      "case": "Q4-single",
+      "before": {
+        "case": "Q4-single",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1"
+        ]
+      },
+      "current": {
+        "case": "Q4-single",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ]
+        ],
+        "recorded": [
+          "q1"
+        ],
+        "selected": [
+          "q1"
+        ]
+      }
+    },
+    {
+      "line": 9,
+      "case": "Q4-both",
+      "before": {
+        "case": "Q4-both",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "B",
+            "q1"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1"
+        ]
+      },
+      "current": {
+        "case": "Q4-both",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "B",
+            "q1"
+          ]
+        ],
+        "recorded": [
+          "q1"
+        ],
+        "selected": [
+          "q1"
+        ]
+      }
+    },
+    {
+      "line": 10,
+      "case": "Q4-reversed",
+      "before": {
+        "case": "Q4-reversed",
+        "plan": [
+          [
+            "B",
+            "q1"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1"
+        ]
+      },
+      "current": {
+        "case": "Q4-reversed",
+        "queued": false,
+        "rejected": "显式选题命中 2 道，超过上限 1 道。请减少所选题目或提高上限。",
+        "saved": false
+      }
+    },
+    {
+      "line": 11,
+      "case": "Q4-forward",
+      "before": {
+        "case": "Q4-forward",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1"
+        ]
+      },
+      "current": {
+        "case": "Q4-forward",
+        "queued": false,
+        "rejected": "显式选题命中 2 道，超过上限 1 道。请减少所选题目或提高上限。",
+        "saved": false
+      }
+    },
+    {
+      "line": 13,
+      "case": "Q5",
+      "before": {
+        "case": "Q5",
+        "f1": 0.6666666666666666,
+        "lengths": [
+          4,
+          1
+        ],
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "current": {
+        "case": "Q5",
+        "f1": 0.6666666666666666,
+        "lengths": [
+          4,
+          1
+        ],
+        "precision": 0.5,
+        "recall": 1.0
+      }
+    },
+    {
+      "line": 15,
+      "case": "Q6-missing-confidence",
+      "before": {
+        "case": "Q6-missing-confidence",
+        "em": 1.0,
+        "errors": 0,
+        "n": 0,
+        "parsed": false,
+        "planned": 1
+      },
+      "current": {
+        "case": "Q6-missing-confidence",
+        "em": 0.0,
+        "errors": 1,
+        "n": 0,
+        "parsed": false,
+        "planned": 1
+      }
+    },
+    {
+      "line": 16,
+      "case": "Q6-extra",
+      "before": {
+        "case": "Q6-extra",
+        "em": 1.0,
+        "errors": 0,
+        "n": 1,
+        "parsed": false,
+        "planned": 1
+      },
+      "current": {
+        "case": "Q6-extra",
+        "em": 0.0,
+        "errors": 1,
+        "n": 0,
+        "parsed": false,
+        "planned": 1
+      }
+    },
+    {
+      "line": 18,
+      "case": "Q4-mixed",
+      "before": {
+        "case": "Q4-mixed",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ],
+          [
+            "B",
+            "q1"
+          ],
+          [
+            "B",
+            "q2"
+          ]
+        ],
+        "recorded": null,
+        "selected": [
+          "q1",
+          "q2"
+        ]
+      },
+      "current": {
+        "case": "Q4-mixed",
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ],
+          [
+            "B",
+            "q1"
+          ],
+          [
+            "B",
+            "q2"
+          ]
+        ],
+        "recorded": [
+          "q1",
+          "q2"
+        ],
+        "selected": [
+          "q1",
+          "q2"
+        ]
+      }
+    }
+  ],
+  "local_changes": [
+    {
+      "line": 1,
+      "case": "Q4-diagonal",
+      "before": {
+        "case": "Q4-diagonal",
+        "order": [
+          "A",
+          "B"
+        ],
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ],
+          [
+            "B",
+            "q1"
+          ],
+          [
+            "B",
+            "q2"
+          ]
+        ],
+        "recorded": null,
+        "requested": [
+          {
+            "article_id": "A",
+            "question_id": "q1"
+          },
+          {
+            "article_id": "B",
+            "question_id": "q2"
+          }
+        ]
+      },
+      "current": {
+        "case": "Q4-diagonal",
+        "order": [
+          "A",
+          "B"
+        ],
+        "plan": [
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "B",
+            "q2"
+          ]
+        ],
+        "recorded": [
+          {
+            "article_id": "A",
+            "question_id": "q1"
+          },
+          {
+            "article_id": "B",
+            "question_id": "q2"
+          }
+        ],
+        "requested": [
+          {
+            "article_id": "A",
+            "question_id": "q1"
+          },
+          {
+            "article_id": "B",
+            "question_id": "q2"
+          }
+        ]
+      }
+    },
+    {
+      "line": 2,
+      "case": "Q4-diagonal",
+      "before": {
+        "case": "Q4-diagonal",
+        "order": [
+          "B",
+          "A"
+        ],
+        "plan": [
+          [
+            "B",
+            "q1"
+          ],
+          [
+            "B",
+            "q2"
+          ],
+          [
+            "A",
+            "q1"
+          ],
+          [
+            "A",
+            "q2"
+          ]
+        ],
+        "recorded": null,
+        "requested": [
+          {
+            "article_id": "A",
+            "question_id": "q1"
+          },
+          {
+            "article_id": "B",
+            "question_id": "q2"
+          }
+        ]
+      },
+      "current": {
+        "case": "Q4-diagonal",
+        "order": [
+          "B",
+          "A"
+        ],
+        "plan": [
+          [
+            "B",
+            "q2"
+          ],
+          [
+            "A",
+            "q1"
+          ]
+        ],
+        "recorded": [
+          {
+            "article_id": "A",
+            "question_id": "q1"
+          },
+          {
+            "article_id": "B",
+            "question_id": "q2"
+          }
+        ],
+        "requested": [
+          {
+            "article_id": "A",
+            "question_id": "q1"
+          },
+          {
+            "article_id": "B",
+            "question_id": "q2"
+          }
+        ]
+      }
+    },
+    {
+      "line": 4,
+      "case": "Q5-nonnested",
+      "before": {
+        "case": "Q5-nonnested",
+        "f1": 0.5,
+        "lengths": [
+          5,
+          1
+        ],
+        "precision": 0.6666666666666666,
+        "recall": 0.4
+      },
+      "current": {
+        "case": "Q5-nonnested",
+        "f1": 0.5,
+        "lengths": [
+          5,
+          1
+        ],
+        "precision": 0.3333333333333333,
+        "recall": 1.0
+      }
+    },
+    {
+      "line": 6,
+      "case": "Q6-CLI",
+      "before": {
+        "brier_n": 0,
+        "case": "Q6-CLI",
+        "em": 1.0,
+        "errors": 0,
+        "planned": 1,
+        "variant": "missing"
+      },
+      "current": {
+        "brier_n": 0,
+        "case": "Q6-CLI",
+        "em": 0.0,
+        "errors": 1,
+        "planned": 1,
+        "variant": "missing"
+      }
+    },
+    {
+      "line": 7,
+      "case": "Q6-CLI",
+      "before": {
+        "brier_n": 1,
+        "case": "Q6-CLI",
+        "em": 1.0,
+        "errors": 0,
+        "planned": 1,
+        "variant": "extra"
+      },
+      "current": {
+        "brier_n": 0,
+        "case": "Q6-CLI",
+        "em": 0.0,
+        "errors": 1,
+        "planned": 1,
+        "variant": "extra"
+      }
+    }
+  ]
+}

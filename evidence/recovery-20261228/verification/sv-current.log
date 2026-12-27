@@ -1,0 +1,75 @@
+{
+  "reference_commit": "ce27d808b500dd8b0674e4e7fef980009d937e76",
+  "peer_code_executed": false,
+  "third_party_confirmation": false,
+  "files_read_from_supplied_tree": null,
+  "archived_cases": 20,
+  "discrepancies": [
+    {
+      "line": 3,
+      "profile": "spatial_context_audit",
+      "reported": false,
+      "recomputed": true,
+      "affects_final_gate": true
+    },
+    {
+      "line": 13,
+      "profile": "spatial_context_additive_audit",
+      "reported": false,
+      "recomputed": true,
+      "affects_final_gate": false
+    }
+  ],
+  "synthetic_offset_sweeps": [
+    {
+      "recovered": 15,
+      "gap": 25,
+      "offsets": 912,
+      "percent_pass": 591,
+      "integer_pass": 912,
+      "disagreements": 321,
+      "adjacent_percent_flips": 114,
+      "adjacent_integer_flips": 0
+    },
+    {
+      "recovered": 14,
+      "gap": 25,
+      "offsets": 912,
+      "percent_pass": 0,
+      "integer_pass": 0,
+      "disagreements": 0,
+      "adjacent_percent_flips": 0,
+      "adjacent_integer_flips": 0
+    },
+    {
+      "recovered": 16,
+      "gap": 25,
+      "offsets": 912,
+      "percent_pass": 912,
+      "integer_pass": 912,
+      "disagreements": 0,
+      "adjacent_percent_flips": 0,
+      "adjacent_integer_flips": 0
+    },
+    {
+      "recovered": 15,
+      "gap": 0,
+      "offsets": 912,
+      "percent_pass": 0,
+      "integer_pass": 0,
+      "disagreements": 0,
+      "adjacent_percent_flips": 0,
+      "adjacent_integer_flips": 0
+    },
+    {
+      "recovered": 15,
+      "gap": -1,
+      "offsets": 912,
+      "percent_pass": 0,
+      "integer_pass": 0,
+      "disagreements": 0,
+      "adjacent_percent_flips": 0,
+      "adjacent_integer_flips": 0
+    }
+  ]
+}

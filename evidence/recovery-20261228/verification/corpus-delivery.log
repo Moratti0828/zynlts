@@ -1,0 +1,19 @@
+{
+  "before": "4e661deef3ec3f3f69e27018d25b57843b11eacd",
+  "current": "680a59063e1ef3a208e85e9bd2e95cafd4e9f3fb",
+  "manifest_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "manifest_sha256": "cb57dc5f71b33926649fc0bf980634d1c35ad3db4ee170bc6cf6e8a6216abf96",
+  "matched_before": 1371,
+  "matched_checkout": 1654,
+  "matched_current": 1654,
+  "model_calls": 0,
+  "restored_by_suffix": {
+    ".html": 94,
+    ".metadata.json": 94,
+    ".txt": 95
+  },
+  "restored_bytes": 18416502,
+  "restored_files": 283,
+  "status": "PASS",
+  "total_bytes": 71520429
+}

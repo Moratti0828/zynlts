@@ -1,0 +1,38 @@
+{
+  "after_overlap_and_length": {
+    "en": {
+      "explicit_first_field": 30,
+      "publication": 174
+    },
+    "zh": {
+      "publication": 133
+    }
+  },
+  "by_kind": {
+    "explicit_first_field": 39,
+    "publication": 363
+  },
+  "by_language": {
+    "en": {
+      "explicit_first_field": 39,
+      "publication": 195
+    },
+    "zh": {
+      "publication": 168
+    }
+  },
+  "candidates": 402,
+  "indexed_articles": 130,
+  "locators_sha256": "562d19a3f65ca1455f3f94c38f8b131d393313159ddce11bd66d6fc2e4fc8623",
+  "manifests": {
+    "20261011-source-discovery": "5ac61df5bcf75ae2bdee4e867a50dc5f0cd1dc1e4b0e5c225a7e18dab2fcfcf1",
+    "20261011-source-supplement": "92a023326434774ccd7f503ac312bd9099a16833d7e2d62963f7f969c71652e1",
+    "20261011-source-supplement-environment-economy": "7b109a37d6d00c5258148e89329cb405ecac2b0cdb2785f8119878e6b1fe1e63",
+    "20261011-source-supplement-science": "5517be49197de52f891b05416c20b81bc613a5ecf139f070b6a5d63f0a066022",
+    "20261011-source-supplement-usgs": "9861f9793f00cbc5a2e120ef787925e9a26b1860df80a956b3601658256a0bdf"
+  },
+  "only_listing_by_provider": {},
+  "scope": "public date evidence only",
+  "update_on_other_day": 33,
+  "updates_separate": 120
+}

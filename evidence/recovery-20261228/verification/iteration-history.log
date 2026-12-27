@@ -1,0 +1,1064 @@
+{
+  "initial_import_excluded": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "prior_review": "435971757ea4c573ab1820ad0e0b73cf9ef762c5",
+  "frozen": "601262a3c948cbcd6bdb947f87080df51c2d3ddf",
+  "to_old_review": {
+    "after": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+    "through": "435971757ea4c573ab1820ad0e0b73cf9ef762c5",
+    "commits": 3,
+    "implementation": 2,
+    "app": 1,
+    "app_with_tests": 1,
+    "tools_only": 1,
+    "tools_only_with_tests": 1,
+    "implementation_with_tests": 2,
+    "tests_only": 0,
+    "outside_scope": 1,
+    "commit_dates": {
+      "2026-11-17": 1,
+      "2026-12-03": 2
+    },
+    "net_paths": {
+      "app": [
+        "backend/archive.py",
+        "backend/server.py",
+        "frontend/app.js",
+        "frontend/styles.css"
+      ],
+      "tools": [
+        "scripts/course_defense_drill.py",
+        "scripts/review_evidence.py",
+        "scripts/verify_course.py"
+      ],
+      "tests": [
+        "tests/test_archive.py",
+        "tests/test_evidence_reviewer.py"
+      ]
+    }
+  },
+  "after_old_review": {
+    "after": "435971757ea4c573ab1820ad0e0b73cf9ef762c5",
+    "through": "601262a3c948cbcd6bdb947f87080df51c2d3ddf",
+    "commits": 46,
+    "implementation": 37,
+    "app": 20,
+    "app_with_tests": 19,
+    "tools_only": 17,
+    "tools_only_with_tests": 13,
+    "implementation_with_tests": 32,
+    "tests_only": 0,
+    "outside_scope": 9,
+    "commit_dates": {
+      "2026-12-27": 46
+    },
+    "net_paths": {
+      "app": [
+        "backend/archive.py",
+        "backend/bank_fields.py",
+        "backend/benchmark_v2.py",
+        "backend/development_variant.py",
+        "backend/experiment_v2.py",
+        "backend/hidden_bank.py",
+        "backend/question_selection.py",
+        "backend/question_text.py",
+        "backend/server.py",
+        "backend/shortcut_audit.py",
+        "frontend/app.js",
+        "frontend/paired-pilot.html",
+        "frontend/review-form.html",
+        "frontend/styles.css"
+      ],
+      "tools": [
+        "scripts/audit_hidden_bank.py",
+        "scripts/audit_shortcuts.py",
+        "scripts/audit_source_readiness.py",
+        "scripts/human_review.py",
+        "scripts/paired_pilot.py",
+        "scripts/peer_receipt.py",
+        "scripts/prepare_adjudication.py",
+        "scripts/render_paired_pilot.py",
+        "scripts/review_evidence.py",
+        "scripts/review_form.py",
+        "scripts/run_model_matrix.py",
+        "scripts/score_benchmark_v2.py",
+        "scripts/summarize_expansion_20261024.py",
+        "scripts/summarize_model_matrix.py",
+        "scripts/verify_course.py",
+        "scripts/verify_exp001.py",
+        "scripts/verify_peer.py",
+        "scripts/verify_provenance.py",
+        "scripts/verify_sv_review.py"
+      ],
+      "tests": [
+        "tests/test_archive.py",
+        "tests/test_benchmark_v2.py",
+        "tests/test_course_verification.py",
+        "tests/test_development_variant.py",
+        "tests/test_evidence_reviewer.py",
+        "tests/test_expansion_analysis.py",
+        "tests/test_experiment_v2.py",
+        "tests/test_formal_admission.py",
+        "tests/test_hidden_bank.py",
+        "tests/test_human_review.py",
+        "tests/test_live_demo.py",
+        "tests/test_model_matrix.py",
+        "tests/test_paired_pilot.py",
+        "tests/test_paired_view.py",
+        "tests/test_peer_receipt.py",
+        "tests/test_prepare_adjudication.py",
+        "tests/test_process_recovery.py",
+        "tests/test_provenance.py",
+        "tests/test_public_reference_frontend.js",
+        "tests/test_question_text.py",
+        "tests/test_response_json.py",
+        "tests/test_review_form.py",
+        "tests/test_short_f1_equivalence.py",
+        "tests/test_shortcut_audit.py",
+        "tests/test_source_readiness.py",
+        "tests/test_sv_review.py",
+        "tests/test_verify_peer.py"
+      ]
+    }
+  },
+  "since_import": {
+    "after": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+    "through": "601262a3c948cbcd6bdb947f87080df51c2d3ddf",
+    "commits": 49,
+    "implementation": 39,
+    "app": 21,
+    "app_with_tests": 20,
+    "tools_only": 18,
+    "tools_only_with_tests": 14,
+    "implementation_with_tests": 34,
+    "tests_only": 0,
+    "outside_scope": 10,
+    "commit_dates": {
+      "2026-11-17": 1,
+      "2026-12-03": 2,
+      "2026-12-27": 46
+    },
+    "net_paths": {
+      "app": [
+        "backend/archive.py",
+        "backend/bank_fields.py",
+        "backend/benchmark_v2.py",
+        "backend/development_variant.py",
+        "backend/experiment_v2.py",
+        "backend/hidden_bank.py",
+        "backend/question_selection.py",
+        "backend/question_text.py",
+        "backend/server.py",
+        "backend/shortcut_audit.py",
+        "frontend/app.js",
+        "frontend/paired-pilot.html",
+        "frontend/review-form.html",
+        "frontend/styles.css"
+      ],
+      "tools": [
+        "scripts/audit_hidden_bank.py",
+        "scripts/audit_shortcuts.py",
+        "scripts/audit_source_readiness.py",
+        "scripts/course_defense_drill.py",
+        "scripts/human_review.py",
+        "scripts/paired_pilot.py",
+        "scripts/peer_receipt.py",
+        "scripts/prepare_adjudication.py",
+        "scripts/render_paired_pilot.py",
+        "scripts/review_evidence.py",
+        "scripts/review_form.py",
+        "scripts/run_model_matrix.py",
+        "scripts/score_benchmark_v2.py",
+        "scripts/summarize_expansion_20261024.py",
+        "scripts/summarize_model_matrix.py",
+        "scripts/verify_course.py",
+        "scripts/verify_exp001.py",
+        "scripts/verify_peer.py",
+        "scripts/verify_provenance.py",
+        "scripts/verify_sv_review.py"
+      ],
+      "tests": [
+        "tests/test_archive.py",
+        "tests/test_benchmark_v2.py",
+        "tests/test_course_verification.py",
+        "tests/test_development_variant.py",
+        "tests/test_evidence_reviewer.py",
+        "tests/test_expansion_analysis.py",
+        "tests/test_experiment_v2.py",
+        "tests/test_formal_admission.py",
+        "tests/test_hidden_bank.py",
+        "tests/test_human_review.py",
+        "tests/test_live_demo.py",
+        "tests/test_model_matrix.py",
+        "tests/test_paired_pilot.py",
+        "tests/test_paired_view.py",
+        "tests/test_peer_receipt.py",
+        "tests/test_prepare_adjudication.py",
+        "tests/test_process_recovery.py",
+        "tests/test_provenance.py",
+        "tests/test_public_reference_frontend.js",
+        "tests/test_question_text.py",
+        "tests/test_response_json.py",
+        "tests/test_review_form.py",
+        "tests/test_short_f1_equivalence.py",
+        "tests/test_shortcut_audit.py",
+        "tests/test_source_readiness.py",
+        "tests/test_sv_review.py",
+        "tests/test_verify_peer.py"
+      ]
+    }
+  },
+  "commits": [
+    {
+      "commit": "7ad4010dd188e54155520d35270f4880ebab83d0",
+      "committed_at": "2026-11-17T15:33:48+08:00",
+      "tools": [
+        "scripts/course_defense_drill.py",
+        "scripts/review_evidence.py",
+        "scripts/verify_course.py"
+      ],
+      "tests": [
+        "tests/test_evidence_reviewer.py"
+      ]
+    },
+    {
+      "commit": "781fd68dc9bf01cbb769251a71e2b07072031164",
+      "committed_at": "2026-12-03T15:18:10+08:00"
+    },
+    {
+      "commit": "435971757ea4c573ab1820ad0e0b73cf9ef762c5",
+      "committed_at": "2026-12-03T16:16:49+08:00",
+      "app": [
+        "backend/archive.py",
+        "backend/server.py",
+        "frontend/app.js",
+        "frontend/styles.css"
+      ],
+      "tests": [
+        "tests/test_archive.py"
+      ]
+    },
+    {
+      "commit": "52695efb532a2a6a712d75299587eb5b77935a6a",
+      "committed_at": "2026-12-27T22:36:13+08:00",
+      "app": [
+        "backend/archive.py",
+        "backend/benchmark_v2.py",
+        "backend/experiment_v2.py",
+        "backend/question_selection.py",
+        "backend/server.py",
+        "frontend/app.js",
+        "frontend/styles.css"
+      ],
+      "tools": [
+        "scripts/run_model_matrix.py",
+        "scripts/score_benchmark_v2.py",
+        "scripts/summarize_expansion_20261024.py",
+        "scripts/summarize_model_matrix.py"
+      ],
+      "tests": [
+        "tests/test_archive.py",
+        "tests/test_benchmark_v2.py",
+        "tests/test_expansion_analysis.py",
+        "tests/test_experiment_v2.py",
+        "tests/test_live_demo.py",
+        "tests/test_model_matrix.py",
+        "tests/test_public_reference_frontend.js"
+      ]
+    },
+    {
+      "commit": "1abc4d5a9211a64ba52c729d50fe351b49613b3f",
+      "committed_at": "2026-12-27T22:36:22+08:00"
+    },
+    {
+      "commit": "0063ebc82d6795496bc1a8e8bb37f249ff2e6404",
+      "committed_at": "2026-12-27T22:37:09+08:00",
+      "tools": [
+        "scripts/verify_course.py",
+        "scripts/verify_peer.py"
+      ],
+      "tests": [
+        "tests/test_verify_peer.py"
+      ]
+    },
+    {
+      "commit": "ac2b8d0525df11e9985cf05cb3167b615623def4",
+      "committed_at": "2026-12-27T22:38:22+08:00",
+      "app": [
+        "backend/benchmark_v2.py"
+      ],
+      "tests": [
+        "tests/test_experiment_v2.py",
+        "tests/test_formal_admission.py"
+      ]
+    },
+    {
+      "commit": "60b90ac92d1efd7cbdc7bff4e34f24e6f37ce2db",
+      "committed_at": "2026-12-27T22:38:33+08:00",
+      "tools": [
+        "scripts/human_review.py"
+      ],
+      "tests": [
+        "tests/test_human_review.py"
+      ]
+    },
+    {
+      "commit": "7ca3f22cc28bcb0ef32699f8d512594660a9578f",
+      "committed_at": "2026-12-27T22:39:56+08:00",
+      "app": [
+        "backend/experiment_v2.py"
+      ],
+      "tools": [
+        "scripts/summarize_expansion_20261024.py",
+        "scripts/summarize_model_matrix.py"
+      ],
+      "tests": [
+        "tests/test_expansion_analysis.py",
+        "tests/test_experiment_v2.py"
+      ]
+    },
+    {
+      "commit": "02de478c09a98c886be7a3a93dc09dcf2d660b70",
+      "committed_at": "2026-12-27T22:39:56+08:00",
+      "tools": [
+        "scripts/audit_hidden_bank.py"
+      ],
+      "tests": [
+        "tests/test_hidden_bank.py"
+      ]
+    },
+    {
+      "commit": "bbc1ccdcdfc45c198f097d7f978f5708a8c5274e",
+      "committed_at": "2026-12-27T22:40:48+08:00"
+    },
+    {
+      "commit": "9bed8f0fb64d88ce3f77eebb2b3d3604988cab68",
+      "committed_at": "2026-12-27T22:40:57+08:00",
+      "tools": [
+        "scripts/audit_hidden_bank.py"
+      ],
+      "tests": [
+        "tests/test_hidden_bank.py"
+      ]
+    },
+    {
+      "commit": "33cd0410880d4f8d34c6a3090c08419bc640e76f",
+      "committed_at": "2026-12-27T22:40:57+08:00",
+      "app": [
+        "frontend/app.js",
+        "frontend/styles.css"
+      ],
+      "tests": [
+        "tests/test_public_reference_frontend.js"
+      ]
+    },
+    {
+      "commit": "affa9faca3b6e338550ff55f5142d1a4477679a9",
+      "committed_at": "2026-12-27T22:41:44+08:00",
+      "app": [
+        "backend/experiment_v2.py",
+        "frontend/app.js"
+      ],
+      "tools": [
+        "scripts/run_model_matrix.py"
+      ],
+      "tests": [
+        "tests/test_expansion_analysis.py",
+        "tests/test_experiment_v2.py",
+        "tests/test_model_matrix.py"
+      ]
+    },
+    {
+      "commit": "534fb33f4f51c622900fbcc5f38c20e4df189e6a",
+      "committed_at": "2026-12-27T22:42:05+08:00",
+      "app": [
+        "backend/benchmark_v2.py",
+        "backend/experiment_v2.py",
+        "backend/server.py"
+      ],
+      "tools": [
+        "scripts/audit_hidden_bank.py",
+        "scripts/human_review.py",
+        "scripts/score_benchmark_v2.py"
+      ],
+      "tests": [
+        "tests/test_response_json.py"
+      ]
+    },
+    {
+      "commit": "d842831cf4cb3556b08691f78d8b395453a67ba5",
+      "committed_at": "2026-12-27T22:42:11+08:00",
+      "app": [
+        "frontend/review-form.html"
+      ],
+      "tools": [
+        "scripts/review_form.py"
+      ],
+      "tests": [
+        "tests/test_review_form.py"
+      ]
+    },
+    {
+      "commit": "0bf1de12c331d7c613fd19bd50ed014e9ecfb49f",
+      "committed_at": "2026-12-27T22:44:44+08:00",
+      "tools": [
+        "scripts/verify_course.py"
+      ]
+    },
+    {
+      "commit": "f578ff6c1ad70437332799188868744d90e64771",
+      "committed_at": "2026-12-27T22:45:24+08:00",
+      "app": [
+        "backend/experiment_v2.py"
+      ]
+    },
+    {
+      "commit": "0e835c2f3dc600111a5961bae8e55338367a4879",
+      "committed_at": "2026-12-27T22:47:58+08:00"
+    },
+    {
+      "commit": "d29eac497c4abae4d0641cf6d056403200fd490d",
+      "committed_at": "2026-12-27T22:49:30+08:00"
+    },
+    {
+      "commit": "e9a3ec62e6bcf4cce5ce731d680d3eea5c85c156",
+      "committed_at": "2026-12-27T22:56:29+08:00",
+      "app": [
+        "backend/question_selection.py",
+        "frontend/app.js"
+      ],
+      "tools": [
+        "scripts/run_model_matrix.py"
+      ],
+      "tests": [
+        "tests/test_expansion_analysis.py",
+        "tests/test_model_matrix.py",
+        "tests/test_public_reference_frontend.js"
+      ]
+    },
+    {
+      "commit": "7218d5671ddf5e892b80900916ab0877adc64bb7",
+      "committed_at": "2026-12-27T22:56:51+08:00",
+      "app": [
+        "backend/experiment_v2.py",
+        "backend/question_text.py"
+      ],
+      "tools": [
+        "scripts/human_review.py",
+        "scripts/review_form.py",
+        "scripts/summarize_expansion_20261024.py",
+        "scripts/summarize_model_matrix.py"
+      ],
+      "tests": [
+        "tests/test_expansion_analysis.py",
+        "tests/test_question_text.py"
+      ]
+    },
+    {
+      "commit": "9d9fed5c3a7bc46a9f9404a307565b1adc0982f5",
+      "committed_at": "2026-12-27T22:57:26+08:00",
+      "app": [
+        "backend/shortcut_audit.py"
+      ],
+      "tools": [
+        "scripts/audit_shortcuts.py"
+      ],
+      "tests": [
+        "tests/test_shortcut_audit.py"
+      ]
+    },
+    {
+      "commit": "3b218e2e6e7dae5f7e3816805fd7e76415949631",
+      "committed_at": "2026-12-27T22:57:30+08:00",
+      "app": [
+        "backend/experiment_v2.py",
+        "frontend/app.js"
+      ],
+      "tests": [
+        "tests/test_experiment_v2.py"
+      ]
+    },
+    {
+      "commit": "9e0002596060d9a9072c4d52556ffeb504866699",
+      "committed_at": "2026-12-27T22:58:08+08:00"
+    },
+    {
+      "commit": "093d0cb33546b5e6c876f2cfd296c646aa22743b",
+      "committed_at": "2026-12-27T22:58:34+08:00",
+      "app": [
+        "backend/experiment_v2.py"
+      ],
+      "tests": [
+        "tests/test_experiment_v2.py"
+      ]
+    },
+    {
+      "commit": "aabece91fd5f470ec4983a3f12b13ad84f7efda3",
+      "committed_at": "2026-12-27T22:58:34+08:00",
+      "app": [
+        "backend/bank_fields.py",
+        "backend/benchmark_v2.py",
+        "backend/hidden_bank.py"
+      ],
+      "tools": [
+        "scripts/audit_hidden_bank.py",
+        "scripts/score_benchmark_v2.py"
+      ],
+      "tests": [
+        "tests/test_formal_admission.py",
+        "tests/test_hidden_bank.py"
+      ]
+    },
+    {
+      "commit": "f5311102f1e9ccf67b13a32b5d0b93c8f302f50f",
+      "committed_at": "2026-12-27T23:00:20+08:00",
+      "tools": [
+        "scripts/verify_exp001.py"
+      ],
+      "tests": [
+        "tests/test_short_f1_equivalence.py"
+      ]
+    },
+    {
+      "commit": "905ff32f70903cd27ff8823c1d8fa357e351deba",
+      "committed_at": "2026-12-27T23:09:06+08:00",
+      "app": [
+        "backend/development_variant.py",
+        "backend/experiment_v2.py",
+        "backend/question_text.py"
+      ],
+      "tools": [
+        "scripts/audit_shortcuts.py"
+      ],
+      "tests": [
+        "tests/test_development_variant.py"
+      ]
+    },
+    {
+      "commit": "f048d2a34ae9b3c2ed5d84d355ee83645f3e7366",
+      "committed_at": "2026-12-27T23:09:26+08:00",
+      "app": [
+        "backend/experiment_v2.py",
+        "backend/server.py"
+      ],
+      "tests": [
+        "tests/test_process_recovery.py"
+      ]
+    },
+    {
+      "commit": "218d7bb712cb7fd42ecc9b419f9e24afeb7fc945",
+      "committed_at": "2026-12-27T23:10:05+08:00",
+      "app": [
+        "backend/experiment_v2.py"
+      ],
+      "tests": [
+        "tests/test_experiment_v2.py"
+      ]
+    },
+    {
+      "commit": "4894c29147053079463801eeb91dee2cc4212901",
+      "committed_at": "2026-12-27T23:10:48+08:00",
+      "app": [
+        "backend/experiment_v2.py",
+        "backend/question_selection.py",
+        "backend/question_text.py",
+        "backend/shortcut_audit.py"
+      ],
+      "tools": [
+        "scripts/audit_shortcuts.py",
+        "scripts/human_review.py"
+      ],
+      "tests": [
+        "tests/test_question_text.py",
+        "tests/test_shortcut_audit.py"
+      ]
+    },
+    {
+      "commit": "d83c95f3c82e5358db2a0b351a897200e07c0060",
+      "committed_at": "2026-12-27T23:11:03+08:00",
+      "tools": [
+        "scripts/review_evidence.py"
+      ],
+      "tests": [
+        "tests/test_evidence_reviewer.py"
+      ]
+    },
+    {
+      "commit": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "committed_at": "2026-12-27T23:11:20+08:00",
+      "tools": [
+        "scripts/verify_course.py"
+      ],
+      "tests": [
+        "tests/test_course_verification.py"
+      ]
+    },
+    {
+      "commit": "9b197be5275a622c1c771318b9b34afe2bddc3b7",
+      "committed_at": "2026-12-27T23:13:16+08:00"
+    },
+    {
+      "commit": "81d36b441e18eb4e1692519b812b5823b8f12ec7",
+      "committed_at": "2026-12-27T23:14:06+08:00"
+    },
+    {
+      "commit": "d8fd21fc91ee7a11e5727f558b6a2f6cbbfbecae",
+      "committed_at": "2026-12-27T23:19:50+08:00",
+      "tools": [
+        "scripts/paired_pilot.py"
+      ]
+    },
+    {
+      "commit": "acba92a6c9eb7ccd5375ca0fba2247bb503cc277",
+      "committed_at": "2026-12-27T23:22:26+08:00",
+      "tools": [
+        "scripts/verify_provenance.py"
+      ],
+      "tests": [
+        "tests/test_provenance.py"
+      ]
+    },
+    {
+      "commit": "25d941bbf67f4ceeb7afbf114132b36ca1b418fa",
+      "committed_at": "2026-12-27T23:22:26+08:00",
+      "tools": [
+        "scripts/verify_exp001.py"
+      ],
+      "tests": [
+        "tests/test_short_f1_equivalence.py"
+      ]
+    },
+    {
+      "commit": "1b49bfb907eac0ac1956328d8b9db81cc6cf7121",
+      "committed_at": "2026-12-27T23:22:26+08:00",
+      "tools": [
+        "scripts/peer_receipt.py"
+      ],
+      "tests": [
+        "tests/test_peer_receipt.py"
+      ]
+    },
+    {
+      "commit": "78eca0d01e001af1add1cc59327e27a0a1297e7c",
+      "committed_at": "2026-12-27T23:23:43+08:00",
+      "app": [
+        "frontend/review-form.html"
+      ],
+      "tools": [
+        "scripts/human_review.py"
+      ],
+      "tests": [
+        "tests/test_human_review.py",
+        "tests/test_review_form.py"
+      ]
+    },
+    {
+      "commit": "05eae19d495ac2a19929d1053e3fc872196b1109",
+      "committed_at": "2026-12-27T23:23:43+08:00",
+      "tools": [
+        "scripts/prepare_adjudication.py"
+      ],
+      "tests": [
+        "tests/test_prepare_adjudication.py"
+      ]
+    },
+    {
+      "commit": "904059df79c21fbda42cba0b31eff41512a7a64a",
+      "committed_at": "2026-12-27T23:23:43+08:00",
+      "tools": [
+        "scripts/verify_sv_review.py"
+      ],
+      "tests": [
+        "tests/test_sv_review.py"
+      ]
+    },
+    {
+      "commit": "2b94d513427e667e2e765426f9ef2f3f474411fb",
+      "committed_at": "2026-12-27T23:34:55+08:00",
+      "app": [
+        "frontend/paired-pilot.html"
+      ],
+      "tools": [
+        "scripts/paired_pilot.py",
+        "scripts/render_paired_pilot.py"
+      ],
+      "tests": [
+        "tests/test_paired_pilot.py",
+        "tests/test_paired_view.py"
+      ]
+    },
+    {
+      "commit": "cde8e0d2d7188e02b9e34e5d19a074dcf1cc571b",
+      "committed_at": "2026-12-27T23:34:55+08:00"
+    },
+    {
+      "commit": "dcb20a58a835c62207cb63750f101bdbbd2c9d71",
+      "committed_at": "2026-12-27T23:34:55+08:00",
+      "tools": [
+        "scripts/audit_source_readiness.py"
+      ],
+      "tests": [
+        "tests/test_source_readiness.py"
+      ]
+    },
+    {
+      "commit": "14fba6e58db03b71a9c1688120ef0d014f50469f",
+      "committed_at": "2026-12-27T23:34:55+08:00",
+      "tools": [
+        "scripts/verify_course.py"
+      ]
+    },
+    {
+      "commit": "1507629ff49e9a7cb387026f4c7ea7dace85dc79",
+      "committed_at": "2026-12-27T23:36:48+08:00",
+      "tools": [
+        "scripts/verify_course.py"
+      ]
+    },
+    {
+      "commit": "601262a3c948cbcd6bdb947f87080df51c2d3ddf",
+      "committed_at": "2026-12-27T23:38:08+08:00"
+    }
+  ],
+  "after_freeze": {
+    "after": "601262a3c948cbcd6bdb947f87080df51c2d3ddf",
+    "through": "680a59063e1ef3a208e85e9bd2e95cafd4e9f3fb",
+    "commits": 24,
+    "implementation": 20,
+    "app": 8,
+    "app_with_tests": 7,
+    "tools_only": 12,
+    "tools_only_with_tests": 11,
+    "implementation_with_tests": 18,
+    "tests_only": 2,
+    "outside_scope": 2,
+    "commit_dates": {
+      "2026-12-27": 11,
+      "2026-12-28": 13
+    },
+    "net_paths": {
+      "app": [
+        "backend/corpus_workspace.py",
+        "backend/experiment_v2.py",
+        "backend/hidden_bank.py",
+        "backend/server.py",
+        "frontend/app.js",
+        "frontend/paired-loader.js",
+        "frontend/paired-pilot.html",
+        "frontend/paired-view.js",
+        "frontend/review-form.html",
+        "frontend/styles.css"
+      ],
+      "tools": [
+        "scripts/check_corpus_delivery.py",
+        "scripts/citation_trial.py",
+        "scripts/human_review.py",
+        "scripts/paired_pilot.py",
+        "scripts/peer_bundle.py",
+        "scripts/peer_sensitivity.py",
+        "scripts/prepare_adjudication.py",
+        "scripts/rebuild_milestones.py",
+        "scripts/render_paired_pilot.py",
+        "scripts/review_coverage.py",
+        "scripts/review_round.py",
+        "scripts/source_dates.py",
+        "scripts/trace_examples.py",
+        "scripts/trace_milestones.py",
+        "scripts/verify_candidate_previews.py",
+        "scripts/verify_course.py",
+        "scripts/verify_iteration.py",
+        "scripts/verify_peer.py",
+        "scripts/verify_peer_history.py",
+        "scripts/verify_recheck.py",
+        "scripts/verify_sv_current.py"
+      ],
+      "tests": [
+        "tests/test_citation_trial.py",
+        "tests/test_comparison_http.py",
+        "tests/test_corpus_delivery.py",
+        "tests/test_corpus_workspace.py",
+        "tests/test_hidden_bank.py",
+        "tests/test_human_review.py",
+        "tests/test_iteration.py",
+        "tests/test_paired_view.py",
+        "tests/test_peer_bundle.py",
+        "tests/test_peer_denominator.py",
+        "tests/test_peer_history.py",
+        "tests/test_peer_sensitivity.py",
+        "tests/test_prepare_adjudication.py",
+        "tests/test_public_reference_frontend.js",
+        "tests/test_rebuild_milestones.py",
+        "tests/test_recheck.py",
+        "tests/test_review_round.py",
+        "tests/test_source_dates.py",
+        "tests/test_sv_current.py",
+        "tests/test_trace_examples.py",
+        "tests/test_trace_milestones.py"
+      ]
+    },
+    "changes": [
+      {
+        "commit": "f93d637bc5f1f8e2b99f3c82d7462e693545f2ae",
+        "committed_at": "2026-12-27T23:45:54+08:00",
+        "app": [
+          "backend/experiment_v2.py"
+        ],
+        "tools": [
+          "scripts/citation_trial.py",
+          "scripts/paired_pilot.py"
+        ],
+        "tests": [
+          "tests/test_citation_trial.py"
+        ]
+      },
+      {
+        "commit": "ab0795f6a43b5a9288a982538efde1e9c65344fb",
+        "committed_at": "2026-12-27T23:48:01+08:00",
+        "tools": [
+          "scripts/trace_milestones.py"
+        ],
+        "tests": [
+          "tests/test_trace_milestones.py"
+        ]
+      },
+      {
+        "commit": "5fa4d0b919b414cf7779a79e99352a3a928f2d04",
+        "committed_at": "2026-12-27T23:48:01+08:00",
+        "tools": [
+          "scripts/source_dates.py"
+        ],
+        "tests": [
+          "tests/test_source_dates.py"
+        ]
+      },
+      {
+        "commit": "f2db262decf0dc043e5a95edd49de609b62669a2",
+        "committed_at": "2026-12-27T23:48:01+08:00",
+        "tools": [
+          "scripts/verify_sv_current.py"
+        ],
+        "tests": [
+          "tests/test_sv_current.py"
+        ]
+      },
+      {
+        "commit": "72ec60ceb8f828315400d85cfaac6bd20122a40b",
+        "committed_at": "2026-12-27T23:51:01+08:00",
+        "tools": [
+          "scripts/peer_bundle.py"
+        ],
+        "tests": [
+          "tests/test_peer_bundle.py"
+        ]
+      },
+      {
+        "commit": "a5603a5fdfd80138b97172d6dc4b2ed0eead024a",
+        "committed_at": "2026-12-27T23:51:12+08:00",
+        "tests": [
+          "tests/test_peer_denominator.py"
+        ]
+      },
+      {
+        "commit": "c491b37a1af59094212eeb46899c1334df7a4020",
+        "committed_at": "2026-12-27T23:52:39+08:00",
+        "tools": [
+          "scripts/verify_iteration.py"
+        ],
+        "tests": [
+          "tests/test_iteration.py"
+        ]
+      },
+      {
+        "commit": "64ed29f32300531aa9382751b02e502286a32e80",
+        "committed_at": "2026-12-27T23:53:10+08:00",
+        "app": [
+          "backend/server.py",
+          "frontend/app.js",
+          "frontend/paired-loader.js",
+          "frontend/paired-pilot.html",
+          "frontend/paired-view.js",
+          "frontend/styles.css"
+        ],
+        "tools": [
+          "scripts/render_paired_pilot.py"
+        ],
+        "tests": [
+          "tests/test_comparison_http.py",
+          "tests/test_paired_view.py",
+          "tests/test_public_reference_frontend.js"
+        ]
+      },
+      {
+        "commit": "6bad4e0cadc4503b00a9745f292487e01d1b910b",
+        "committed_at": "2026-12-27T23:53:10+08:00",
+        "tools": [
+          "scripts/verify_course.py"
+        ]
+      },
+      {
+        "commit": "ae9b766b0858379d26130cc39435119e37409346",
+        "committed_at": "2026-12-27T23:59:30+08:00",
+        "app": [
+          "backend/corpus_workspace.py",
+          "backend/server.py",
+          "frontend/app.js",
+          "frontend/styles.css"
+        ],
+        "tools": [
+          "scripts/source_dates.py",
+          "scripts/verify_candidate_previews.py"
+        ],
+        "tests": [
+          "tests/test_comparison_http.py",
+          "tests/test_corpus_workspace.py",
+          "tests/test_public_reference_frontend.js"
+        ]
+      },
+      {
+        "commit": "9399291988642b50e5722468a205dc8fe02c9366",
+        "committed_at": "2026-12-27T23:59:51+08:00",
+        "tools": [
+          "scripts/verify_course.py",
+          "scripts/verify_peer_history.py"
+        ],
+        "tests": [
+          "tests/test_peer_history.py"
+        ]
+      },
+      {
+        "commit": "d09c64c7073a0d70d5df126025a322a1f0086e26",
+        "committed_at": "2026-12-28T00:03:07+08:00",
+        "app": [
+          "frontend/app.js"
+        ],
+        "tools": [
+          "scripts/verify_course.py"
+        ]
+      },
+      {
+        "commit": "918290fcf8cc90cba4f4c9ccf6b432bc959ad864",
+        "committed_at": "2026-12-28T00:05:24+08:00",
+        "app": [
+          "frontend/paired-pilot.html",
+          "frontend/paired-view.js"
+        ],
+        "tools": [
+          "scripts/verify_course.py"
+        ],
+        "tests": [
+          "tests/test_comparison_http.py",
+          "tests/test_paired_view.py"
+        ]
+      },
+      {
+        "commit": "4e661deef3ec3f3f69e27018d25b57843b11eacd",
+        "committed_at": "2026-12-28T00:07:45+08:00",
+        "tools": [
+          "scripts/verify_course.py",
+          "scripts/verify_recheck.py"
+        ],
+        "tests": [
+          "tests/test_recheck.py"
+        ]
+      },
+      {
+        "commit": "2d02c3fc7627ee85835f496e632d4a0ac0031e1b",
+        "committed_at": "2026-12-28T00:17:27+08:00",
+        "tools": [
+          "scripts/rebuild_milestones.py",
+          "scripts/verify_course.py"
+        ],
+        "tests": [
+          "tests/test_rebuild_milestones.py"
+        ]
+      },
+      {
+        "commit": "3a865267fe4e8290d8c342a540dd3d9436a154a9",
+        "committed_at": "2026-12-28T00:17:48+08:00"
+      },
+      {
+        "commit": "4c05134824fa20afa3e986e70c03625f8e0c67fd",
+        "committed_at": "2026-12-28T00:17:48+08:00",
+        "tools": [
+          "scripts/human_review.py",
+          "scripts/prepare_adjudication.py",
+          "scripts/review_coverage.py"
+        ],
+        "tests": [
+          "tests/test_human_review.py",
+          "tests/test_prepare_adjudication.py"
+        ]
+      },
+      {
+        "commit": "1c81f6f571b38b728c8567dd00ad66996564ff6a",
+        "committed_at": "2026-12-28T00:19:24+08:00",
+        "app": [
+          "backend/hidden_bank.py"
+        ],
+        "tests": [
+          "tests/test_hidden_bank.py"
+        ]
+      },
+      {
+        "commit": "d77753fa5f93ac04497cec61e078008b534600d0",
+        "committed_at": "2026-12-28T00:19:24+08:00"
+      },
+      {
+        "commit": "fb4afc8943a1f51c7f65fce09d3ed156bdb02cc6",
+        "committed_at": "2026-12-28T00:20:06+08:00",
+        "tests": [
+          "tests/test_comparison_http.py",
+          "tests/test_corpus_workspace.py",
+          "tests/test_source_dates.py"
+        ]
+      },
+      {
+        "commit": "362dccf66833dc67db2172740604fa0baa12a86f",
+        "committed_at": "2026-12-28T00:20:35+08:00",
+        "tools": [
+          "scripts/check_corpus_delivery.py",
+          "scripts/trace_examples.py",
+          "scripts/verify_course.py"
+        ],
+        "tests": [
+          "tests/test_corpus_delivery.py",
+          "tests/test_trace_examples.py"
+        ]
+      },
+      {
+        "commit": "53d458306bb98d7940905e5c65a4a766630f463d",
+        "committed_at": "2026-12-28T00:29:43+08:00",
+        "tools": [
+          "scripts/peer_sensitivity.py",
+          "scripts/verify_course.py",
+          "scripts/verify_peer.py"
+        ],
+        "tests": [
+          "tests/test_peer_sensitivity.py"
+        ]
+      },
+      {
+        "commit": "13dd0fb402dd2c55e2ae481111fcd218199bc367",
+        "committed_at": "2026-12-28T00:30:47+08:00",
+        "app": [
+          "backend/experiment_v2.py"
+        ],
+        "tests": [
+          "tests/test_hidden_bank.py"
+        ]
+      },
+      {
+        "commit": "680a59063e1ef3a208e85e9bd2e95cafd4e9f3fb",
+        "committed_at": "2026-12-28T00:30:47+08:00",
+        "app": [
+          "frontend/review-form.html"
+        ],
+        "tools": [
+          "scripts/review_round.py"
+        ],
+        "tests": [
+          "tests/test_review_round.py"
+        ]
+      }
+    ]
+  }
+}

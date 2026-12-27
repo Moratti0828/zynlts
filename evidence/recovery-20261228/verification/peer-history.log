@@ -1,0 +1,31 @@
+{
+  "base": "435971757ea4c573ab1820ad0e0b73cf9ef762c5",
+  "applied": "52695efb532a2a6a712d75299587eb5b77935a6a",
+  "patch_bytes": 112764,
+  "paths": 18,
+  "patch_sha256": "b5b0610050274218a9619490c07b3b026fb6f31ff332a13690ab74860c3cc204",
+  "peer_commit": "ce27d808b500dd8b0674e4e7fef980009d937e76",
+  "matched_files": [
+    {
+      "origin": "peer-review/round-2/check.py",
+      "path": "review/receipts/original.py",
+      "git_blob": "cf14b7f4c4f69ca760e2a3c2d7aceb53b1fbdc3e"
+    },
+    {
+      "origin": "peer-review/round-2/results.jsonl",
+      "path": "review/round-2/4359717.jsonl",
+      "git_blob": "9a17b60d8aeee343b5cca6e9c5923659c7654183"
+    },
+    {
+      "origin": "peer-review/response-round-3/peer-local.jsonl",
+      "path": "review/receipts/readingbench-recheck.jsonl",
+      "git_blob": "d401630b717d60aeedc2634cb4d6f469123af724"
+    },
+    {
+      "origin": "peer-review/response-round-3/peer-after.jsonl",
+      "path": "review/round-2/after.jsonl",
+      "git_blob": "d401630b717d60aeedc2634cb4d6f469123af724"
+    }
+  ],
+  "independent_current_signoff": false
+}

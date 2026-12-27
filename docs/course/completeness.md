@@ -2,6 +2,8 @@
 
 金明源（20241060148），单人组。11 月 17 日首次整理，12 月 28 日补入主干验收与两轮真实模型对照。每条验收只对应当次提交。复查其他版本时，请按[工程验收步骤](../../Harness.md)核对提交号和日志，并查看同一提交的 [GitHub Actions](https://github.com/Moratti0828/zynlts/actions/workflows/verify.yml)。
 
+[原件与执行状态复核](../../evidence/recovery-20261228/README.md)补入完整语料清单、样题到判分的追踪、旧代码对照和 800 题合成边界测试。
+
 ## 七项验收对照表
 
 下表对应进度表单第 5 题。七项均有对应材料。[伙伴补丁复测](../../review/findings.md)已有原始回执。[独立人审](human-review.md)、[正式隐藏集](hidden-bank.md)与 EXP-001 的伙伴重跑仍待完成。

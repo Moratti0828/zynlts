@@ -14,7 +14,8 @@ python3 -B scripts/verify_peer.py
 
 预期得到 `PASS`。同伴复测的补丁已合入 [52695ef](https://github.com/Moratti0828/zynlts/commit/52695efb532a2a6a712d75299587eb5b77935a6a)。16 条来件行为与 10 条补充检查一致，1,862 条历史作答的原有指标变化为 0。
 
-- **核查存档**　在完整克隆中执行 `python3 -B -S scripts/verify_recheck.py --history`，比对[12 月 28 日验收](evidence/recheck-20261228/README.md)的 21 份日志与 199 个版本文件。该次通过 261 项 Python 测试和 32 项前端检查。
+- **复查源文件与运行状态**　见[原件恢复和回归](evidence/recovery-20261228/README.md)。完整克隆执行 `python3 -B -S scripts/check_corpus_delivery.py` 比对 1,654 个原件。用 `python3 -B -S scripts/trace_examples.py --details` 从原文核至逐题结果。
+- **核查前一版存档**　在完整克隆中执行 `python3 -B -S scripts/verify_recheck.py --history`，比对[12 月 28 日验收](evidence/recheck-20261228/README.md)的 21 份日志与 199 个版本文件。该次通过 261 项 Python 测试和 32 项前端检查。
 - **独立复测**　按[复测说明](docs/course/peer-bundle.md)用一条命令检查指定版本、四类进程中断并在本机重测 11 月原版短答 F1。双方先确认完整提交号。自动化运行不计作同伴签收。
 
 | 要核查的问题 | 从哪里看 |
@@ -26,8 +27,9 @@ python3 -B scripts/verify_peer.py
 | 只看题干或选项能猜中多少？ | [可答性规则从 320/320 变为 213/320](docs/course/shortcut-audit.md)。原库选最长项命中 111/128，独立试审版命中 33/128。数据仍待人工复核 |
 | 改写后实际答对几题？ | [双语同题对比](evidence/dev-pair-01/README.md)共 64 次真实作答，两版都对 18/32，严格正确的题完全相同。可逐题查看原始响应 |
 | 限制段落编号能改善证据吗？ | [单项改动，另四篇材料](evidence/dev-id-02/README.md)。答案和证据同时正确从 2/24 升至 6/24，严格答案仍为 16/32 |
-| 402 篇候选的正文和日期从哪里来？ | [逐篇核查正文和日期](docs/course/source-dates.md)。307 篇来自独立文本，95 篇从采集清单恢复预览。仅 39 篇有明确首发字段 |
+| 402 篇候选的正文和日期从哪里来？ | [逐篇核查正文和日期](docs/course/source-dates.md)。402 篇均有独立文本和原始页或接口记录。仅 39 篇有明确首发字段 |
 | 11 月的提速可否复现？ | [三个环境的原件与计时](docs/course/exp001-reproduction.md)。原版 Linux 复跑核准 3,120 个值，短答 F1 计时中位数从 39.80 降至 32.15 毫秒 |
+| 全部题都有记录，一定能标成正式吗？ | [最后一题的三个场景](evidence/terminal-state/README.md)。全部保留 800 行，身份发生变化、取消和未完成时都禁止正式标记 |
 | 最后一题保存后服务突然退出怎么办？ | [四个跨进程恢复场景](docs/course/process-recovery.md)核对本地结果与模拟端回执，说明为何计分不重复但外部调用可能重复 |
 | 能否对模型做正式排名？ | 当前只支持开发诊断和公开参考。开发库 40 篇 320 题，独立人审为 0。[双人盲审](docs/course/human-review.md) · [隐藏集准入](docs/course/hidden-bank.md) · [公开数据拒绝记录](evidence/release-20261227/development-exclusion.json) |
 
@@ -83,7 +85,7 @@ EXP-001比较保留的原F1实现与预测Counter复用实现，固定合成输�
 
 ## 历次验收
 
-12 月 28 日补查了[公开主干和原始证据](evidence/recheck-20261228/README.md)，涵盖[此前六项复核](evidence/strict-20261227/README.md)的后续进度。
+12 月 28 日的[后续复查](evidence/recovery-20261228/README.md)覆盖 26 组检查。此前已补查[公开主干和原始证据](evidence/recheck-20261228/README.md)，涵盖[此前六项复核](evidence/strict-20261227/README.md)的后续进度。
 
 12 月 27 日从 GitHub 主干重新复核。原有验收虽然通过，新增的反例仍定位到题面线索、正式资格、选题元数据、跨进程恢复和证据类型判断问题。详见[原先验收](evidence/release-20261227/README.md)与[本轮复查记录](evidence/recheck-20261227/README.md)。
 
@@ -109,7 +111,7 @@ EXP-001比较保留的原F1实现与预测Counter复用实现，固定合成输�
 
 ## 历史实验与数据
 
-10月历史开发记录包括10款基础模型/11配置、近期40篇320题及公开参考100篇章300题；两个扩展轮次记录合计3,926次调用，不能当作3,926道独立题。12 月 27 日重新核查了 10 月 25 日交付包的 103 个文件并逐条复算归档。未重新执行 GPU 推理。另用 CPU 做了[32 对题面试跑](evidence/dev-pair-01/README.md)，未发现严格正确数上升。引用规则的单独效果和其他模型表现仍待验证。
+10月历史开发记录包括10款基础模型/11配置、近期40篇320题及公开参考100篇章300题；两个扩展轮次记录合计3,926次调用，不能当作3,926道独立题。12 月 27 日重新核查了 10 月 25 日交付包的 103 个文件并逐条复算归档。未重新执行 GPU 推理。另用 CPU 做了[32 对题面试跑](evidence/dev-pair-01/README.md)，未发现严格正确数上升。另四篇的[编号约束对照](evidence/dev-id-02/README.md)中，联合正确从 2/24 提至 6/24，严格答案均为 16/32。其他模型与未见题上的效果仍待验证。
 
 历史报告：[10月20日](docs/2026-10-20--reading-ability--r01--development-comparison.md)、[10月25日](docs/2026-10-25--reading-ability--r02--model-data-expansion.md)、[10月26日演示](docs/live-demo-verification-20261026.md)。历史环境和绝对路径属于捕获时信息。完整旧说明保留于 [README-20261026.md](README-20261026.md)，若与本页冲突，以本页当前状态为准。
 

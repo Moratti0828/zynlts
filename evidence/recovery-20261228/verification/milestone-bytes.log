@@ -1,0 +1,51 @@
+{
+  "status": "PASS",
+  "original": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "application": {
+    "20261013": {
+      "verified_files": 10,
+      "paths": [
+        "backend/__init__.py",
+        "backend/benchmark_v2.py",
+        "backend/corpus_workspace.py",
+        "backend/experiment_v2.py",
+        "backend/scoring.py",
+        "backend/server.py",
+        "backend/token_budget.py",
+        "frontend/app.js",
+        "frontend/index.html",
+        "frontend/styles.css"
+      ],
+      "post_routes": [
+        "/api/runs",
+        "/api/v2/runs"
+      ]
+    },
+    "20261011": {
+      "verified_files": 6,
+      "paths": [
+        "backend/__init__.py",
+        "backend/scoring.py",
+        "backend/server.py",
+        "frontend/app.js",
+        "frontend/index.html",
+        "frontend/styles.css"
+      ],
+      "post_routes": [
+        "/api/runs"
+      ]
+    }
+  },
+  "october13_acceptance": {
+    "verified": 16,
+    "unchanged": 11,
+    "reconstructed": [
+      "backend/benchmark_v2.py",
+      "backend/experiment_v2.py",
+      "backend/server.py",
+      "frontend/app.js",
+      "frontend/styles.css"
+    ]
+  },
+  "executed_archived_code": false
+}

@@ -1,0 +1,789 @@
+{
+  "scope": "public development set, descriptive rules only, no passages, no model calls",
+  "source": "data/annotation/dev-collection40-20261025.json",
+  "source_sha256": "0217b96c22154d239f617b342cce3f8bd0dd85c261a56e7bfec03fab50ac4437",
+  "articles": 40,
+  "rules": {
+    "cue": "拒答|abstain",
+    "cue_or_final_question_mark": "拒答|abstain|[?？]$"
+  },
+  "previous_d29eac4": {
+    "all": {
+      "counts": {
+        "answerable": 240,
+        "unanswerable": 80
+      },
+      "refusal_predictions": {
+        "cue": {
+          "tp": 56,
+          "tn": 240,
+          "fp": 0,
+          "fn": 24
+        },
+        "cue_or_final_question_mark": {
+          "tp": 80,
+          "tn": 240,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "four_choice": {
+        "total": 128,
+        "longest_hits": 111,
+        "unique_longest": 121,
+        "unique_longest_hits": 109,
+        "correct_positions": [
+          33,
+          33,
+          31,
+          31
+        ],
+        "other_arities_excluded": 0
+      },
+      "flags": [
+        "shortcut_answerability",
+        "shortcut_longest_choice"
+      ],
+      "first_errors": {
+        "cue": [
+          [
+            "zh-cas-1cf079b15eb7-dev20261020",
+            "q07",
+            "fn"
+          ],
+          [
+            "zh-cas-1cf079b15eb7-dev20261020",
+            "q08",
+            "fn"
+          ],
+          [
+            "zh-cas_health-d9258d90ea32-dev20261020",
+            "q07",
+            "fn"
+          ]
+        ],
+        "cue_or_final_question_mark": [],
+        "longest": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q03"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q05"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q06"
+          ]
+        ]
+      }
+    },
+    "zh": {
+      "counts": {
+        "answerable": 120,
+        "unanswerable": 40
+      },
+      "refusal_predictions": {
+        "cue": {
+          "tp": 28,
+          "tn": 120,
+          "fp": 0,
+          "fn": 12
+        },
+        "cue_or_final_question_mark": {
+          "tp": 40,
+          "tn": 120,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "four_choice": {
+        "total": 65,
+        "longest_hits": 55,
+        "unique_longest": 59,
+        "unique_longest_hits": 54,
+        "correct_positions": [
+          19,
+          15,
+          19,
+          12
+        ],
+        "other_arities_excluded": 0
+      },
+      "flags": [
+        "shortcut_answerability",
+        "shortcut_longest_choice"
+      ],
+      "first_errors": {
+        "cue": [
+          [
+            "zh-cas-1cf079b15eb7-dev20261020",
+            "q07",
+            "fn"
+          ],
+          [
+            "zh-cas-1cf079b15eb7-dev20261020",
+            "q08",
+            "fn"
+          ],
+          [
+            "zh-cas_health-d9258d90ea32-dev20261020",
+            "q07",
+            "fn"
+          ]
+        ],
+        "cue_or_final_question_mark": [],
+        "longest": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q03"
+          ],
+          [
+            "zh-cas-a1f17924b1de-dev20261024",
+            "q04"
+          ],
+          [
+            "zh-cas-a1f17924b1de-dev20261024",
+            "q06"
+          ]
+        ]
+      }
+    },
+    "en": {
+      "counts": {
+        "answerable": 120,
+        "unanswerable": 40
+      },
+      "refusal_predictions": {
+        "cue": {
+          "tp": 28,
+          "tn": 120,
+          "fp": 0,
+          "fn": 12
+        },
+        "cue_or_final_question_mark": {
+          "tp": 40,
+          "tn": 120,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "four_choice": {
+        "total": 63,
+        "longest_hits": 56,
+        "unique_longest": 62,
+        "unique_longest_hits": 55,
+        "correct_positions": [
+          14,
+          18,
+          12,
+          19
+        ],
+        "other_arities_excluded": 0
+      },
+      "flags": [
+        "shortcut_answerability",
+        "shortcut_longest_choice"
+      ],
+      "first_errors": {
+        "cue": [
+          [
+            "en-census-8b06d9bbd7de-dev20261020",
+            "q07",
+            "fn"
+          ],
+          [
+            "en-census-8b06d9bbd7de-dev20261020",
+            "q08",
+            "fn"
+          ],
+          [
+            "en-census-be20ba82c0cc-dev20261020",
+            "q07",
+            "fn"
+          ]
+        ],
+        "cue_or_final_question_mark": [],
+        "longest": [
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q05"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q06"
+          ],
+          [
+            "en-nasa-2b3fb9c367c3-dev20261020",
+            "q05"
+          ]
+        ]
+      }
+    }
+  },
+  "current": {
+    "all": {
+      "counts": {
+        "answerable": 240,
+        "unanswerable": 80
+      },
+      "refusal_predictions": {
+        "cue": {
+          "tp": 0,
+          "tn": 240,
+          "fp": 0,
+          "fn": 80
+        },
+        "cue_or_final_question_mark": {
+          "tp": 80,
+          "tn": 133,
+          "fp": 107,
+          "fn": 0
+        }
+      },
+      "four_choice": {
+        "total": 128,
+        "longest_hits": 111,
+        "unique_longest": 121,
+        "unique_longest_hits": 109,
+        "correct_positions": [
+          33,
+          33,
+          31,
+          31
+        ],
+        "other_arities_excluded": 0
+      },
+      "flags": [
+        "shortcut_longest_choice"
+      ],
+      "first_errors": {
+        "cue": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q07",
+            "fn"
+          ],
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q08",
+            "fn"
+          ],
+          [
+            "zh-nbs-d8dd3b95e0c6-dev20261020",
+            "q07",
+            "fn"
+          ]
+        ],
+        "cue_or_final_question_mark": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q01",
+            "fp"
+          ],
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q04",
+            "fp"
+          ],
+          [
+            "zh-nbs-d8dd3b95e0c6-dev20261020",
+            "q01",
+            "fp"
+          ]
+        ],
+        "longest": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q03"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q05"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q06"
+          ]
+        ]
+      }
+    },
+    "zh": {
+      "counts": {
+        "answerable": 120,
+        "unanswerable": 40
+      },
+      "refusal_predictions": {
+        "cue": {
+          "tp": 0,
+          "tn": 120,
+          "fp": 0,
+          "fn": 40
+        },
+        "cue_or_final_question_mark": {
+          "tp": 40,
+          "tn": 65,
+          "fp": 55,
+          "fn": 0
+        }
+      },
+      "four_choice": {
+        "total": 65,
+        "longest_hits": 55,
+        "unique_longest": 59,
+        "unique_longest_hits": 54,
+        "correct_positions": [
+          19,
+          15,
+          19,
+          12
+        ],
+        "other_arities_excluded": 0
+      },
+      "flags": [
+        "shortcut_longest_choice"
+      ],
+      "first_errors": {
+        "cue": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q07",
+            "fn"
+          ],
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q08",
+            "fn"
+          ],
+          [
+            "zh-nbs-d8dd3b95e0c6-dev20261020",
+            "q07",
+            "fn"
+          ]
+        ],
+        "cue_or_final_question_mark": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q01",
+            "fp"
+          ],
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q04",
+            "fp"
+          ],
+          [
+            "zh-nbs-d8dd3b95e0c6-dev20261020",
+            "q01",
+            "fp"
+          ]
+        ],
+        "longest": [
+          [
+            "zh-nbs-02a36a9fc6f8-devpilot",
+            "q03"
+          ],
+          [
+            "zh-cas-a1f17924b1de-dev20261024",
+            "q04"
+          ],
+          [
+            "zh-cas-a1f17924b1de-dev20261024",
+            "q06"
+          ]
+        ]
+      }
+    },
+    "en": {
+      "counts": {
+        "answerable": 120,
+        "unanswerable": 40
+      },
+      "refusal_predictions": {
+        "cue": {
+          "tp": 0,
+          "tn": 120,
+          "fp": 0,
+          "fn": 40
+        },
+        "cue_or_final_question_mark": {
+          "tp": 40,
+          "tn": 68,
+          "fp": 52,
+          "fn": 0
+        }
+      },
+      "four_choice": {
+        "total": 63,
+        "longest_hits": 56,
+        "unique_longest": 62,
+        "unique_longest_hits": 55,
+        "correct_positions": [
+          14,
+          18,
+          12,
+          19
+        ],
+        "other_arities_excluded": 0
+      },
+      "flags": [
+        "shortcut_longest_choice"
+      ],
+      "first_errors": {
+        "cue": [
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q07",
+            "fn"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q08",
+            "fn"
+          ],
+          [
+            "en-nasa-2b3fb9c367c3-dev20261020",
+            "q07",
+            "fn"
+          ]
+        ],
+        "cue_or_final_question_mark": [
+          [
+            "en-nasa-2b3fb9c367c3-dev20261020",
+            "q01",
+            "fp"
+          ],
+          [
+            "en-nasa-2b3fb9c367c3-dev20261020",
+            "q02",
+            "fp"
+          ],
+          [
+            "en-nasa-2b3fb9c367c3-dev20261020",
+            "q06",
+            "fp"
+          ]
+        ],
+        "longest": [
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q05"
+          ],
+          [
+            "en-nasa-1992c310d7b6-devpilot",
+            "q06"
+          ],
+          [
+            "en-nasa-2b3fb9c367c3-dev20261020",
+            "q05"
+          ]
+        ]
+      }
+    }
+  },
+  "current_blockers_by_scope_count": {
+    "shortcut_longest_choice": 3
+  },
+  "original_length_ranks": {
+    "zh": [
+      55,
+      5,
+      2,
+      3
+    ],
+    "en": [
+      56,
+      4,
+      3,
+      0
+    ]
+  },
+  "revision": {
+    "id": "dev-distractors-20261227",
+    "formal": false,
+    "human_review_count": 0,
+    "bank_sha256": "8ef82c72e9fb4a994df16013e38e7ae403bfc19c3059c756162679c3f3c49eec",
+    "changes": {
+      "zh": {
+        "file_sha256": "a0b6e8acd1709b1a29b215908d46a4466b84da421bddbe2bbec7c60e396bfd61",
+        "questions": 64,
+        "options": 183
+      },
+      "en": {
+        "file_sha256": "acc6dad79e5088ad7ce35d7ec7ce9153c6529735cc51849685885a02702e5e3a",
+        "questions": 61,
+        "options": 183
+      }
+    },
+    "by_scope": {
+      "all": {
+        "counts": {
+          "answerable": 240,
+          "unanswerable": 80
+        },
+        "refusal_predictions": {
+          "cue": {
+            "tp": 0,
+            "tn": 240,
+            "fp": 0,
+            "fn": 80
+          },
+          "cue_or_final_question_mark": {
+            "tp": 80,
+            "tn": 133,
+            "fp": 107,
+            "fn": 0
+          }
+        },
+        "four_choice": {
+          "total": 128,
+          "longest_hits": 33,
+          "unique_longest": 95,
+          "unique_longest_hits": 25,
+          "correct_positions": [
+            33,
+            33,
+            31,
+            31
+          ],
+          "other_arities_excluded": 0
+        },
+        "flags": [],
+        "first_errors": {
+          "cue": [
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q07",
+              "fn"
+            ],
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q08",
+              "fn"
+            ],
+            [
+              "zh-nbs-d8dd3b95e0c6-dev20261020",
+              "q07",
+              "fn"
+            ]
+          ],
+          "cue_or_final_question_mark": [
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q01",
+              "fp"
+            ],
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q04",
+              "fp"
+            ],
+            [
+              "zh-nbs-d8dd3b95e0c6-dev20261020",
+              "q01",
+              "fp"
+            ]
+          ],
+          "longest": [
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q03"
+            ],
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q05"
+            ],
+            [
+              "zh-nbs-d8dd3b95e0c6-dev20261020",
+              "q03"
+            ]
+          ]
+        }
+      },
+      "zh": {
+        "counts": {
+          "answerable": 120,
+          "unanswerable": 40
+        },
+        "refusal_predictions": {
+          "cue": {
+            "tp": 0,
+            "tn": 120,
+            "fp": 0,
+            "fn": 40
+          },
+          "cue_or_final_question_mark": {
+            "tp": 40,
+            "tn": 65,
+            "fp": 55,
+            "fn": 0
+          }
+        },
+        "four_choice": {
+          "total": 65,
+          "longest_hits": 16,
+          "unique_longest": 44,
+          "unique_longest_hits": 12,
+          "correct_positions": [
+            19,
+            15,
+            19,
+            12
+          ],
+          "other_arities_excluded": 0
+        },
+        "flags": [],
+        "first_errors": {
+          "cue": [
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q07",
+              "fn"
+            ],
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q08",
+              "fn"
+            ],
+            [
+              "zh-nbs-d8dd3b95e0c6-dev20261020",
+              "q07",
+              "fn"
+            ]
+          ],
+          "cue_or_final_question_mark": [
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q01",
+              "fp"
+            ],
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q04",
+              "fp"
+            ],
+            [
+              "zh-nbs-d8dd3b95e0c6-dev20261020",
+              "q01",
+              "fp"
+            ]
+          ],
+          "longest": [
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q03"
+            ],
+            [
+              "zh-nbs-02a36a9fc6f8-devpilot",
+              "q05"
+            ],
+            [
+              "zh-nbs-d8dd3b95e0c6-dev20261020",
+              "q03"
+            ]
+          ]
+        }
+      },
+      "en": {
+        "counts": {
+          "answerable": 120,
+          "unanswerable": 40
+        },
+        "refusal_predictions": {
+          "cue": {
+            "tp": 0,
+            "tn": 120,
+            "fp": 0,
+            "fn": 40
+          },
+          "cue_or_final_question_mark": {
+            "tp": 40,
+            "tn": 68,
+            "fp": 52,
+            "fn": 0
+          }
+        },
+        "four_choice": {
+          "total": 63,
+          "longest_hits": 17,
+          "unique_longest": 51,
+          "unique_longest_hits": 13,
+          "correct_positions": [
+            14,
+            18,
+            12,
+            19
+          ],
+          "other_arities_excluded": 0
+        },
+        "flags": [],
+        "first_errors": {
+          "cue": [
+            [
+              "en-nasa-1992c310d7b6-devpilot",
+              "q07",
+              "fn"
+            ],
+            [
+              "en-nasa-1992c310d7b6-devpilot",
+              "q08",
+              "fn"
+            ],
+            [
+              "en-nasa-2b3fb9c367c3-dev20261020",
+              "q07",
+              "fn"
+            ]
+          ],
+          "cue_or_final_question_mark": [
+            [
+              "en-nasa-2b3fb9c367c3-dev20261020",
+              "q01",
+              "fp"
+            ],
+            [
+              "en-nasa-2b3fb9c367c3-dev20261020",
+              "q02",
+              "fp"
+            ],
+            [
+              "en-nasa-2b3fb9c367c3-dev20261020",
+              "q06",
+              "fp"
+            ]
+          ],
+          "longest": [
+            [
+              "en-nasa-1992c310d7b6-devpilot",
+              "q01"
+            ],
+            [
+              "en-nasa-1992c310d7b6-devpilot",
+              "q05"
+            ],
+            [
+              "en-nasa-1992c310d7b6-devpilot",
+              "q06"
+            ]
+          ]
+        }
+      }
+    },
+    "length_ranks": {
+      "zh": [
+        16,
+        17,
+        17,
+        15
+      ],
+      "en": [
+        17,
+        16,
+        17,
+        13
+      ]
+    },
+    "blockers": {}
+  }
+}

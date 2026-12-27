@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "formal": false,
+  "model_calls": 0,
+  "articles": 4,
+  "pairs": 32,
+  "responses": 64,
+  "raw_files_verified": 4,
+  "presented_paragraphs": 43,
+  "evidence_chains": 27
+}
