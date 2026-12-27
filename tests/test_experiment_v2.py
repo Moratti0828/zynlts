@@ -168,6 +168,13 @@ class ExperimentV2Contract(unittest.TestCase):
             queue.submit.assert_not_called()
         self.assertEqual(server.all_objects("run"), [before])
 
+    def test_stale_versions_and_model_digests_cannot_create_runs(self):
+        for params in ({"expected_versions": {"prompt_version": "old"}},
+                       {"expected_model_digests": {"m": "old"}}):
+            with self.assertRaisesRegex(ValueError, "版本"):
+                self.create(**params)
+            self.assertEqual(server.all_objects("run"), [])
+
     def test_exact_pair_preview_execution_and_export_match(self):
         self.add_second_article()
         pairs = [{"article_id": "other", "question_id": "q1"}]

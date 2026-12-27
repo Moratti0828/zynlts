@@ -711,6 +711,7 @@
         throw new Error('服务器选题与页面清单不一致，请刷新题库后重新核对。');
       }
       payload.expected_selection_sha256 = preview.selection_sha256;
+      payload.expected_versions = preview.versions;
       const data = await api('/api/v2/runs',{method:'POST',body:JSON.stringify(payload)});
       if (!data.id) throw new Error('服务器未返回新版实验编号。');
       location.hash = `run:${data.id}`; toast('新版实验已创建，等待真实模型回答。');

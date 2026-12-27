@@ -159,6 +159,8 @@ def selection_record(source, articles, body):
     pairs = [{"article_id": a["id"], "question_id": q["id"]} for a in articles for q in a["questions"]]
     source_hash = digest(source)
     return {"version": SELECTION_VERSION,
+            "versions": {"prompt_version": PROMPT_VERSION, "grader_version": scorer.VERSION,
+                         "runner_version": RUNNER_VERSION},
             "rule": "question_pairs" if "question_pairs" in body else
                     "question_ids" if body.get("question_ids") is not None else "article_order",
             "source_bank_questions": sum(len(a["questions"]) for a in source["articles"]),
@@ -189,6 +191,8 @@ def create_run(body, bridge):
         raise ValueError("请选择1至16个不重复模型")
     selected = select_articles(source, body)
     selection = selection_record(source, selected, body)
+    if "expected_versions" in body and body["expected_versions"] != selection["versions"]:
+        raise ValueError("运行器、提示词或评分器版本与预览不一致，请重新核对")
     if "expected_selection_sha256" in body and body["expected_selection_sha256"] != selection["selection_sha256"]:
         raise ValueError("选题清单与预览不一致，请重新核对")
     bank = {**source, "articles": selected}
@@ -215,6 +219,8 @@ def create_run(body, bridge):
     if mode not in {"with_context", "no_context"}:
         raise ValueError("实验模式无效")
     models = [enriched_model(bridge.model_status(bridge.get("model", m)), bridge) for m in mids]
+    if "expected_model_digests" in body and body["expected_model_digests"] != {m["id"]: m.get("digest") for m in models}:
+        raise ValueError("模型摘要与预先确认的版本不一致")
     for model in models:
         if not model["available"]:
             raise ValueError("所选模型尚未就绪")

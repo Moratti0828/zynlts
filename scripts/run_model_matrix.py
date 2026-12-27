@@ -174,6 +174,21 @@ def assert_run_identity(run: dict, job: dict, manifest: dict) -> None:
     actual = [(p["model_id"], p["article_id"], p["question_id"]) for p in run["plan"]]
     if actual != ordered or len(expected) != len(ordered):
         raise ValueError("Platform plan differs from the explicit client selection")
+    selection = run.get("selection", {})
+    if not isinstance(selection, dict):
+        raise ValueError("Invalid run selection metadata")
+    # Unversioned 2026-10 exports only stored two counts. New runs also bind the exact pairs.
+    if "selection_version" in manifest or set(selection) - {"selected_questions", "source_bank_questions"}:
+        pairs = [{"article_id": aid, "question_id": qid} for _, aid, qid in ordered]
+        source_hash = manifest["source_bank_sha256"]
+        if (selection.get("version") != SELECTION_VERSION
+                or selection.get("source_bank_sha256") != source_hash
+                or selection.get("question_pairs") != pairs
+                or selection.get("selected_questions") != len(pairs)
+                or selection.get("selection_sha256") != digest([source_hash, pairs])):
+            raise ValueError("Run selection metadata differs from the frozen plan")
+    elif selection and selection.get("selected_questions") != len(ordered):
+        raise ValueError("Archived selection count differs from the frozen plan")
     models = snapshots["models"]
     frozen_model = manifest["models"][job["model_id"]]
     if len(models) != 1 or any(models[0].get(k) != frozen_model.get(k)
@@ -278,13 +293,19 @@ def drive_job(api: Api, manifest: dict, job: dict, args: argparse.Namespace, sav
         if job.get("status") in {"creating", "creation_unknown"}:
             raise RuntimeError(f"Creation outcome unknown for {job['key']}; use --reconcile {job['key']}=run-ID")
         request = job["request"]
-        if "question_pairs" in request:
-            preview = api.request("/api/v2/runs/preview", request)
-            pairs = [{"article_id": p["article_id"], "question_id": p["question_id"]} for p in manifest["selection"]]
-            checksum = digest([manifest["source_bank_sha256"], pairs])
-            if preview.get("selection_sha256") != checksum or preview.get("question_pairs") != pairs:
-                raise ValueError("Server selection differs from the frozen matrix; creation stopped")
-            request = {**request, "expected_selection_sha256": checksum}
+        versions = client_versions()
+        if any(manifest.get(k) and manifest[k] != versions for k in ("versions", "expected_versions")):
+            raise ValueError("Frozen runner/prompt/grader versions changed; use a new matrix directory")
+        preview = api.request("/api/v2/runs/preview", request)
+        pairs = [{"article_id": p["article_id"], "question_id": p["question_id"]} for p in manifest["selection"]]
+        checksum = digest([manifest["source_bank_sha256"], pairs])
+        if (preview.get("version") != SELECTION_VERSION or preview.get("versions") != versions
+                or preview.get("source_bank_sha256") != manifest["source_bank_sha256"]
+                or preview.get("selection_sha256") != checksum or preview.get("question_pairs") != pairs):
+            raise ValueError("Server selection or versions differ from the frozen matrix; creation stopped")
+        mid = job["model_id"]
+        request = {**request, "expected_selection_sha256": checksum, "expected_versions": versions,
+                   "expected_model_digests": {mid: manifest["models"][mid]["digest"]}}
         job.update(status="creating", creation_attempted_at=now())
         save()  # Intent is durable BEFORE the non-idempotent HTTP POST.
         print(json.dumps({"creating": job["key"], "request": job["request"],

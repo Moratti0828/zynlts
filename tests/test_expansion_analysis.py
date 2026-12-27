@@ -115,6 +115,14 @@ class ExpansionAnalysisTests(unittest.TestCase):
             self.assertEqual(expansion.main(["--matrix-root", str(self.root), "--output-dir", str(self.output), "--allow-incomplete"]), 2)
         self.assertFalse(self.output.exists())
 
+    def test_resealed_selection_cannot_disagree_with_the_executed_plan(self):
+        directory, manifest = self.make_matrix(extra=("--question-pair", "article-zh", "q01"))
+        def alter_selection(run):
+            run["selection"]["question_pairs"][0]["question_id"] = "q02"
+        self.rewrite_run(directory, manifest, alter_selection)
+        with self.assertRaisesRegex(ValueError, "selection metadata"):
+            expansion.inventory(self.root)
+
     def test_missing_planned_matrix_returns_progress_without_artifacts(self):
         plan = {"schema_version": "reading-expansion-stage-v1", "formal": False,
                 "configurations": [{"name": "not-started"}]}

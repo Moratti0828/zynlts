@@ -66,6 +66,7 @@ class FakeApi:
         # legacy config does not redundantly include question_ids.
         config.pop("question_ids", None)
         run = {"id": identity, "protocol": "reading-experiment-v2", "status": "completed", "formal": False,
+            "selection": experiment.selection_record(self.bank, bank["articles"], body),
             "config": config, "plan": [{"model_id": "m", "article_id": p["article_id"], "question_id": p["question_id"]} for p in items],
             "snapshots": {"bank": bank, "bank_sha256": matrix.digest(bank), "source_bank_sha256": matrix.digest(self.bank),
                           "models": [copy.deepcopy(self.model)], "output_schema": experiment.SCHEMA},
@@ -146,6 +147,36 @@ class MatrixRecoveryTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_all_selection_modes_stop_before_creating_on_source_change(self):
+        for mode in ("auto", "ids", "pairs"):
+            api = FakeApi()
+            args = arguments(self.path / mode)
+            if mode == "ids":
+                args.question_ids = ["q01"]
+            if mode == "pairs":
+                args.question_pair = [("article-zh", "q01")]
+            args.prepare_only = True
+            run_quietly(args, api)
+            api.bank["articles"][0]["questions"][0]["prompt"] = "Revised after preflight"
+            args.prepare_only = False
+            with self.assertRaisesRegex(ValueError, "creation stopped"):
+                run_quietly(args, api)
+            self.assertEqual(api.calls["POST", "/api/v2/runs"], 0)
+
+    def test_prepared_matrix_refuses_local_or_remote_version_drift_before_creation(self):
+        args = arguments(self.path)
+        args.prepare_only = True
+        run_quietly(args, self.api)
+        args.prepare_only = False
+        versions = dict(matrix.client_versions(), prompt_version="changed")
+        with patch.object(matrix, "client_versions", return_value=versions):
+            with self.assertRaisesRegex(ValueError, "versions changed"):
+                run_quietly(args, self.api)
+        with patch.object(experiment, "PROMPT_VERSION", "changed"):
+            with self.assertRaisesRegex(ValueError, "creation stopped"):
+                run_quietly(args, self.api)
+        self.assertEqual(self.api.calls["POST", "/api/v2/runs"], 0)
 
     def test_lost_creation_response_is_never_retried_implicitly(self):
         args = arguments(self.path)
