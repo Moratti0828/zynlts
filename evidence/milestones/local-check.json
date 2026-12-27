@@ -1,0 +1,143 @@
+{
+  "first_git_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "snapshot_order": [
+    "Oct11",
+    "Oct13",
+    "Oct26",
+    "Nov17"
+  ],
+  "snapshot_sha256": {
+    "backend/server.py": [
+      "ce92aaf006f2ddb1de35c1e669d1cbe96c28b749ab841d4ce25c800d567cd8fd",
+      "acc4e27de3377c654e5111a5fbd61f9ff5ea2829eee9ecb6fe0a72a2db2db840",
+      "4a67f2f0a479c2481cbd7804431c1ef25909d9230bdb7745c8eb720a4f1784d3",
+      "4a67f2f0a479c2481cbd7804431c1ef25909d9230bdb7745c8eb720a4f1784d3"
+    ],
+    "frontend/app.js": [
+      "25310264bbcfa215feecdeddf491072dc81786890ca1a45bed8323084fad67b8",
+      "c09cf3b77ea008b7a27904644e6af300add6d07562cb31b4cecbc6db53aa44cb",
+      "e76134a67803ab77da7599733a228bb22bd0c8a15a0302a782c026ed8f793e31",
+      "e76134a67803ab77da7599733a228bb22bd0c8a15a0302a782c026ed8f793e31"
+    ],
+    "frontend/styles.css": [
+      "c90da46c7639a8f509ac3a35a72a236082072a5bb890bee6efdba9ffc3c6f510",
+      "c0545e5dff148e82a199c26944700e7fab1dc7b453963b696fabf74901bf9cdf",
+      "35fe947975dd2afff94880cee0be79eb06d0609af7efbd4829f26b3a01b15e11",
+      "35fe947975dd2afff94880cee0be79eb06d0609af7efbd4829f26b3a01b15e11"
+    ],
+    "frontend/index.html": [
+      "bcd947d05426c999ce0ec1a811523722197efa92f6520abbb9c1a974adce9b76",
+      "bcd947d05426c999ce0ec1a811523722197efa92f6520abbb9c1a974adce9b76",
+      "e8f00144e977823990ee035921df24da4558b34890913e1aa113ea321094ff9a",
+      "e8f00144e977823990ee035921df24da4558b34890913e1aa113ea321094ff9a"
+    ]
+  },
+  "october13_runs": [
+    {
+      "id": "run-c92e4d3e9dfe",
+      "bank": "dev-pilot-v2",
+      "status": "failed",
+      "planned_input": 1577,
+      "seconds": 180.101,
+      "formal": false,
+      "error": true
+    },
+    {
+      "id": "run-9bb8ee9680af",
+      "bank": "server-engineering-single-paragraph-20261013",
+      "status": "completed",
+      "planned_input": 408,
+      "seconds": 68.487,
+      "formal": false,
+      "error": false
+    }
+  ],
+  "october13": {
+    "items": 16,
+    "same_bytes_at_first_commit": 11,
+    "git_gaps_linked_to_manifest": [
+      "backend/benchmark_v2.py",
+      "backend/experiment_v2.py",
+      "backend/server.py",
+      "frontend/app.js",
+      "frontend/styles.css"
+    ],
+    "metadata_changes": {
+      "data/benchmark-spec-v2.json": [
+        "2463b7dff00a2d6e46f38c18d14d5adfca36f8b4ccc38614a9ecc0cced235587",
+        "b3692af2b928a99a8baf4e868fa683924c9061fa924767f6a93f104582608bdf"
+      ],
+      "docs/platform-v2-execution-20261013.md": [
+        "d5abe238510840dd0d735453170a92f7669bc8792026f1889cdcb50a9935376e",
+        "43b67f7b3ad897cd2ab501839a0fbade4ba60d0182107627dfe969554158673d"
+      ]
+    },
+    "bytes_verified_across_git_and_payload": 16
+  },
+  "october20_and_25_attempts": [
+    2064,
+    1862
+  ],
+  "demo_deployed_files": 5,
+  "six_tar_files_checked": true,
+  "october11_zip": {
+    "archive_sha256": "a47ced1773f538564bf9c3ad7d5640f729b2ba7a73dfba3ae20f9fcccb27ce1b",
+    "embedded_manifest_matches_git": true,
+    "listed": 109,
+    "matched": 109,
+    "missing": 0,
+    "different": 0,
+    "unlisted": 0,
+    "status": "MATCH",
+    "post_paths": [
+      "/api/runs"
+    ]
+  },
+  "archives": {
+    "server-v2-payload-20261013": {
+      "archive_sha256": "02befa5a79cfe5dc80cefd522816a4a46b5136ade7c518f874381dd6fea137c9",
+      "pinned_by_public_record": true,
+      "file_digests_verified": 43,
+      "embedded_records_verified": 1,
+      "post_paths": [
+        "/api/runs",
+        "/api/v2/runs"
+      ]
+    },
+    "server-v2-corpus-20261013": {
+      "archive_sha256": "b78ed34172cd4a073d26221acd66af7e7e6457d9e8c368b9a942a615e7778a2c",
+      "pinned_by_public_record": true,
+      "file_digests_verified": 1654,
+      "embedded_records_verified": 1
+    },
+    "server-v2-docs-20261013": {
+      "archive_sha256": "96cda052be78cbd32f11794f7573e8d89a1c3a0ab27f0a05b6478aa98383a6f7",
+      "pinned_by_public_record": false,
+      "file_digests_verified": 3,
+      "embedded_records_verified": 1
+    },
+    "delivery-sync-20261025": {
+      "archive_sha256": "b5010afe5135af922e3c0efbe5d6fba289ec73b5e7ad409e7c750ee1b1070d66",
+      "pinned_by_public_record": true,
+      "file_digests_verified": 132,
+      "embedded_records_verified": 0
+    },
+    "live-demo-deploy-20261026": {
+      "archive_sha256": "c37bbe745f5bfba82ad8df6e7d32722b54802becdb8b36be549c4255b48f6042",
+      "pinned_by_public_record": false,
+      "file_digests_verified": 6,
+      "embedded_records_verified": 1
+    },
+    "live-demo-delivery-20261026": {
+      "archive_sha256": "7701ce3e9946783718bf1cabfe1cb174e213685663bc52db0fe521dfeeae15f2",
+      "pinned_by_public_record": true,
+      "file_digests_verified": 42,
+      "embedded_records_verified": 2,
+      "post_paths": [
+        "/api/runs",
+        "/api/v2/runs",
+        "/api/demo/runs"
+      ]
+    }
+  }
+}
