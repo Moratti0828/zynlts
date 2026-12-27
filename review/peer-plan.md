@@ -1,5 +1,7 @@
 # 与 SparseVision-CLI 的异题结对计划
 
+> **历史计划，写于 2026 年 11 月 17 日。** 下文保留当时的可访问性、待协商范围和签署状态。12 月实际开展了三轮双向评阅，见[往来时间线](README.md)、[本组整改与对方回执](findings.md)和[本组对 SparseVision-CLI 的复检](sparsevision.md)。原拟的 EXP-001 同伴复跑仍未取得结果。
+
 本组：Reading Bench；金明源（20241060148），单人组。对方：SparseVision-CLI——面向计算受限场景的高分辨率视觉模型动态稀疏推理与评测系统；组长贾子钊（20241120136）、组员邹弘辉（20241120335）。仓库：https://github.com/AxiomMind/SparseVision-CLI ，目标main，实验文档docs/experiments/。
 
 2026-11-17读取远程返回Repository not found；可能是私有、权限或地址问题，不能据此判断项目不存在。本文件依据用户给出的224初筛/512困难样本稀疏推理介绍，是待协商方案，未检查源码、未执行对方实验、未通知对方。
