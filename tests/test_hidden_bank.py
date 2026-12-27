@@ -58,6 +58,7 @@ class HiddenPreflightTests(unittest.TestCase):
         demo = gate.load(gate.DATA / "corpus.json")["articles"][0]
         source = gate.load(gate.DATA / "annotation/dev-collection40-20261025.json")["articles"][0]
         text = demo["text"].replace("\n", " ")  # renaming and whitespace cannot hide duplicates
+        a["text"] = "Independent metadata cannot hide the model-visible text"
         a["paragraphs"][0]["text"] = text
         a["presented_text_sha256"] = gate.digest(text.encode())
         b["source_cluster_id"] = source["related_candidates_blocked_from_hidden_split"][-1]

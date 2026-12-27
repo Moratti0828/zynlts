@@ -38,9 +38,11 @@ def keys(article):
     ids.update(article.get("provisional_hidden_split_block_candidate_ids", []))
     hashes = {article.get(k) for k in ("sha256", "presented_text_sha256", "source_text_sha256",
                                        "source_raw_sha256", "raw_sha256")}
-    text = article.get("text") or "\n\n".join(p["text"] for p in article.get("paragraphs", []))
-    if text:
-        hashes.add(digest(scorer.exact_text(text).encode()))
+    # Raw source and model-visible paragraphs can differ (excerpts, older schemas).
+    presented = "\n\n".join(p if isinstance(p, str) else p["text"] for p in article.get("paragraphs", []))
+    for text in (article.get("text"), presented):
+        if text:
+            hashes.add(digest(scorer.exact_text(text).encode()))
     url = urlsplit(article.get("source_url", ""))
     urls = {(url.hostname, url.path.rstrip("/"), url.query)} if url.hostname else set()
     return {"identity": {scorer.exact_text(x) for x in ids if x}, "url": urls,
