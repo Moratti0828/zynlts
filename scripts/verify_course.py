@@ -32,15 +32,16 @@ def main(argv=None):
         ('demo-frontend', ['node', 'tests/test_live_demo_frontend.js']),
         ('reference-frontend', ['node', 'tests/test_public_reference_frontend.js']),
         ('history-integrity', [sys.executable, 'scripts/verify_expansion_delivery_20261025.py']),
+        ('peer-regression', [sys.executable, 'scripts/verify_peer.py']),
         ('defense-drill', [sys.executable, 'scripts/course_defense_drill.py', '--output', str(args.output.resolve() / 'defense-drill')]),
     ]
     rows = []
     with tempfile.TemporaryDirectory(prefix='reading-course-') as state:
-        env = dict(os.environ, READING_BENCH_DATA_DIR=state)
+        env = dict(os.environ, READING_BENCH_DATA_DIR=state, PYTHONIOENCODING='utf-8')
         for name, command in checks:
             start = time.perf_counter()
             try:
-                result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+                result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, encoding='utf-8', timeout=180)
                 output, code = result.stdout + result.stderr, result.returncode
             except subprocess.TimeoutExpired as exc:
                 output, code = str(exc), 124
@@ -50,7 +51,8 @@ def main(argv=None):
             rows.append({'name': name, 'command': ['python' if c == sys.executable else c for c in command],
                          'exit_code': code, 'elapsed_s': elapsed, 'log': log.name,
                          'log_sha256': hashlib.sha256(log.read_bytes()).hexdigest()})
-    paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend']
+    paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend',
+                                         'review/round-2', 'review/receipts']
                     for p in (ROOT / directory).rglob('*')
                     if p.is_file() and '__pycache__' not in p.parts})
     report = {'executed_at': dt.datetime.now(dt.timezone.utc).isoformat(),
