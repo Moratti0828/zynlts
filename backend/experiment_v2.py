@@ -17,7 +17,7 @@ import uuid
 
 from . import benchmark_v2 as scorer
 from .question_selection import SELECTION_VERSION, select_articles
-from .question_text import public_task
+from .question_text import public_prompt, public_task
 from .token_budget import prepare_budget
 
 PROTOCOL = "reading-experiment-v2"
@@ -404,6 +404,7 @@ def execute_run(identity, bridge):
             row = {"model_id": model["id"], "model_name": model["name"], "article_id": article["id"],
                 "article_title": article["title"], "article_sha256": article["presented_text_sha256"],
                 "question_id": question["id"], "question": question["prompt"], "prompt": question["prompt"],
+                "presented_question": public_prompt(question["prompt"]),
                 "language": article["language"], "dimension": question["dimension"], "kind": question["kind"],
                 "type": question["kind"], "answer": "", "evidence": [], "confidence": None, "abstain": False,
                 "raw_response": "", "response": None, "error": None, "created_at": bridge.now(),
@@ -480,7 +481,7 @@ def export_run(run, fmt):
     if fmt != "csv":
         raise ValueError("导出格式仅支持json或csv")
     output = io.StringIO(newline="")
-    fields = ["model_name", "language", "article_id", "question_id", "dimension", "kind", "question", "answer", "unit", "evidence_ids", "confidence", "abstain", "answer_correct", "choice_accuracy", "short_em", "short_token_f1", "numeric_strict_accuracy", "evidence_exact", "evidence_f1", "joint_success", "brier_answer", "latency_s", "input_tokens", "output_tokens", "error", "raw_response"]
+    fields = ["model_name", "language", "article_id", "question_id", "dimension", "kind", "question", "presented_question", "answer", "unit", "evidence_ids", "confidence", "abstain", "answer_correct", "choice_accuracy", "short_em", "short_token_f1", "numeric_strict_accuracy", "evidence_exact", "evidence_f1", "joint_success", "brier_answer", "latency_s", "input_tokens", "output_tokens", "error", "raw_response"]
     writer = csv.DictWriter(output, fieldnames=fields)
     writer.writeheader()
     for row in run["results"]:

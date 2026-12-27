@@ -176,6 +176,8 @@ class ExperimentV2Contract(unittest.TestCase):
             self.assertEqual(server.all_objects("run"), [])
 
     def test_exact_pair_preview_execution_and_export_match(self):
+        stem = self.article["questions"][0]["prompt"]
+        self.article["questions"][0]["prompt"] += " Give only its name."
         self.add_second_article()
         pairs = [{"article_id": "other", "question_id": "q1"}]
         body = {"bank_id": "draft", "question_pairs": pairs, "question_limit": 1}
@@ -195,6 +197,11 @@ class ExperimentV2Contract(unittest.TestCase):
         self.assertEqual(call.call_count, 1)
         self.assertEqual(run["status"], "completed")
         exported = json.loads(runner.export_run(run, "json")[0])
+        row = exported["results"][0]
+        self.assertEqual(row["question"], stem + " Give only its name.")
+        self.assertEqual(row["presented_question"], stem)
+        self.assertIn("<question>\n" + stem + "\n</question>", call.call_args.args[1][1]["content"])
+        self.assertIn("question,presented_question,", runner.export_run(run, "csv")[0].decode())
         self.assertEqual(exported["selection"], preview)
         self.assertEqual(exported["config"]["question_pairs"], pairs)
         for rows in (exported["results"], exported["plan"]):
