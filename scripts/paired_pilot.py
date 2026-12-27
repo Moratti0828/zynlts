@@ -1,6 +1,7 @@
 """Reproduce a fixed, exploratory paired comparison. No inference in verify mode."""
 import argparse
 import datetime as dt
+from typing import Callable, NamedTuple
 import hashlib
 import json
 import math
@@ -109,8 +110,22 @@ def summarize(rows):
             "result": f'严格答案原版 {t["A"]["correct"]}/32，试审版 {t["B"]["correct"]}/32。仅限四篇开发材料。'}
 
 
-def verify(folder, finalize=False):
-    header, jobs = plan()
+class Trial(NamedTuple):
+    plan: Callable
+    score: Callable
+    summarize: Callable
+    generate: Callable
+
+
+def default_generate(model, prompt, budget, api, identity, article):
+    return runner.call_model(model, prompt, budget, CONFIG, api)
+
+
+DEFAULT = Trial(plan, score, summarize, default_generate)
+
+
+def verify(folder, finalize=False, *, trial=DEFAULT):
+    header, jobs = trial.plan()
     record = read(folder / "plan.json")
     if runner.digest(record["design"]) != runner.digest(header):
         raise ValueError("Different protocol, banks or model")
@@ -141,9 +156,9 @@ def verify(folder, finalize=False):
         template = (row["prompt_sha256"], row["planned_tokens"])
         if rendered.setdefault(row["messages_sha256"], template) != template:
             raise ValueError("Identical messages have inconsistent template or token counts")
-        if runner.digest(score(article, q, row["raw"])) != runner.digest(row["score"]):
+        if runner.digest(trial.score(article, q, row["raw"])) != runner.digest(row["score"]):
             raise ValueError("Scoring discrepancy")
-    report = dict(summarize(rows), plan_sha256=sha(folder / "plan.json"), rows_sha256=sha(folder / "rows.jsonl"))
+    report = dict(trial.summarize(rows), plan_sha256=sha(folder / "plan.json"), rows_sha256=sha(folder / "rows.jsonl"))
     if finalize:
         write(folder / "report.json", report)
     if runner.digest(read(folder / "report.json")) != runner.digest(report):
@@ -218,12 +233,12 @@ def native_receipt(folder, report):
             "report_sha256": sha(folder / "report.json"), "rows_sha256": report["rows_sha256"], "model_calls": 0}
 
 
-def verify_native(folder, tokenizer):
+def verify_native(folder, tokenizer, *, trial=DEFAULT):
     """Re-render the exact template on a host with the frozen tokenizer, never run inference."""
-    report = verify(folder)
+    report = verify(folder, trial=trial)
     model = frozen_model(tokenizer)
     rows = (folder / "rows.jsonl").read_bytes().splitlines()
-    for row, (_, _, _, prompt) in zip(rows, plan()[1], strict=True):
+    for row, (_, _, _, prompt) in zip(rows, trial.plan()[1], strict=True):
         budget = runner.budget(model, prompt, CONFIG)
         saved = json.loads(row)
         if (not budget["exact"] or budget["prompt_sha256"] != saved["prompt_sha256"]
@@ -232,9 +247,9 @@ def verify_native(folder, tokenizer):
     return native_receipt(folder, report)
 
 
-def run(args):
+def run(args, *, trial=DEFAULT):
     folder = args.output
-    header, jobs = plan()
+    header, jobs = trial.plan()
     api = Loopback(args.port)
     model = {**frozen_model(args.tokenizer), "base_url": api.url}
     api.check_identity()
@@ -246,8 +261,8 @@ def run(args):
         for (identity, article, q, prompt), budget in zip(jobs, budgets):
             api.check_identity()
             start = time.monotonic()
-            raw, usage = runner.call_model(model, prompt, budget, CONFIG, api)
-            row = dict(identity, raw=raw, score=score(article, q, raw), elapsed_s=time.monotonic()-start,
+            raw, usage = trial.generate(model, prompt, budget, api, identity, article)
+            row = dict(identity, raw=raw, score=trial.score(article, q, raw), elapsed_s=time.monotonic()-start,
                        prompt_sha256=budget["prompt_sha256"], planned_tokens=budget["input_tokens"],
                        input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
                        finish=usage["finish_reason"], endpoint=usage["request_endpoint"])
@@ -255,7 +270,7 @@ def run(args):
             if row["input_tokens"] != budget["input_tokens"]:
                 raise ValueError("Runtime token mismatch")
     api.check_identity()
-    return verify(folder, finalize=True)
+    return verify(folder, finalize=True, trial=trial)
 
 
 if __name__ == "__main__":

@@ -281,13 +281,30 @@ def parse_response(raw):
     return {k: value[k] for k in scorer.RESPONSE_FIELDS}
 
 
-def call_model(model, prompt, record, config, bridge):
+def citation_schema(paragraph_ids):
+    """Restrict generated IDs to visible paragraphs, without requiring a citation."""
+    if not isinstance(paragraph_ids, list) or not paragraph_ids or not all(
+            isinstance(v, str) and v.strip() == v and v for v in paragraph_ids):
+        raise ValueError("Expected visible paragraph IDs")
+    if len(set(paragraph_ids)) != len(paragraph_ids):
+        raise ValueError("Repeated visible paragraph ID")
+    schema = copy.deepcopy(SCHEMA)
+    schema["properties"]["evidence_ids"]["items"]["enum"] = list(paragraph_ids)
+    return schema
+
+
+def call_model(model, prompt, record, config, bridge, *, allowed_evidence_ids=None):
+    request_schema = SCHEMA
+    if allowed_evidence_ids is not None:
+        if model["provider"] != "ollama" or not record.get("rendered_prompt"):
+            raise ValueError("Paragraph constraints require the certified raw Ollama path")
+        request_schema = citation_schema(allowed_evidence_ids)
     payload = {"model": model["model"], "stream": False, "keep_alive": "3m",
         "options": {"temperature": config["temperature"], "seed": config["seed"],
                     "num_predict": config["max_tokens"], "num_ctx": config["num_ctx"], "num_thread": config["num_thread"]}}
     if model["provider"] == "ollama":
         if record.get("rendered_prompt") is not None:
-            payload.update(prompt=record["rendered_prompt"], raw=True, format=SCHEMA)
+            payload.update(prompt=record["rendered_prompt"], raw=True, format=request_schema)
             response = bridge.request_json(model["base_url"] + "/api/generate", payload, timeout=180)
             raw, endpoint = response.get("response", ""), "ollama_generate_raw"
         else:
@@ -309,7 +326,7 @@ def call_model(model, prompt, record, config, bridge):
         usage = {"input_tokens": response.get("usage", {}).get("prompt_tokens"),
             "output_tokens": response.get("usage", {}).get("completion_tokens"), "finish_reason": choice.get("finish_reason")}
     return raw, {**usage, "request_endpoint": endpoint, "request_messages": prompt,
-        "native_rendered_prompt": record.get("rendered_prompt"), "request_format": SCHEMA}
+        "native_rendered_prompt": record.get("rendered_prompt"), "request_format": request_schema}
 
 
 def _no_evidence_view(value):
