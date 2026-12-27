@@ -66,8 +66,31 @@ class HumanReviewTest(unittest.TestCase):
         self.assertEqual(report["queue"], [])
         self.assertFalse(report["summary"]["formal"])
         self.assertFalse(report["summary"]["identity_verified"])
+        self.assertEqual(report["summary"]["identical_reviews"], 4)
+        self.assertEqual(report["summary"]["independence_warning"], "ALL_REVIEWS_AND_REASONS_MATCH")
         self.assertNotIn("TEST_A", json.dumps(report))
         self.assertNotIn("North", json.dumps(report))
+
+    def test_identical_judgments_but_different_reasons_do_not_trigger_full_match(self):
+        self.reply("A")
+        self.reply("B", lambda f: f["articles"][0]["items"][0]["review"].update(reason="another basis"))
+        summary = hr.check(self.bank, self.path)["summary"]
+        self.assertEqual(summary["identical_reviews"], 3)
+        self.assertIsNone(summary["independence_warning"])
+        self.assertFalse(summary["identity_verified"])
+        self.assertFalse(summary["formal"])
+
+    def test_draft_file_and_nonempty_refusal_are_not_completed_v2_reviews(self):
+        hr.save(self.path / "A-reply.json", ["reading-blind-draft-v1", hr.VERSION, "fixture", "A", 0, []])
+        with self.assertRaisesRegex(ValueError, "回执"):
+            hr.check(self.bank, self.path)
+        (self.path / "A-reply.json").unlink()
+        def placeholder(form):
+            item = next(i for i in form["articles"][0]["items"] if i["prompt"] == "Speed?")
+            item["review"]["answer"] = "无法从文章确定"
+        self.reply("A", placeholder)
+        with self.assertRaisesRegex(ValueError, "格式不符"):
+            hr.check(self.bank, self.path)
 
     def test_choice_and_numeric_show_options_but_hide_gold_and_check_units(self):
         article = self.bank["articles"][0]

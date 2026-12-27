@@ -47,7 +47,7 @@ def worksheet(plan, articles, slot):
         for q in article["questions"]:
             key = digest([plan["nonce"], slot, article["id"], q["id"]])
             lookup[key] = article["id"], q, ids
-            options = q.get("options", {})
+            options = {} if q.get("options") is None else q["options"]
             if not isinstance(options, dict) or any(not isinstance(x, str) for x in options.values()):
                 raise ValueError("选项必须是纯文本")
             if version == VERSION:
@@ -109,9 +109,12 @@ def check(bank, directory):
         raise ValueError("审题版本或题库已变更")
     articles = select_articles(bank, {"article_ids": plan["article_ids"]})
     queue, reviewers, hashes = {}, set(), {}
+    first_reviews, identical = {}, 0
     for slot in "AB":
         form, lookup = worksheet(plan, articles, slot)
         reply = read(directory / f"{slot}-reply.json")
+        if not isinstance(reply, dict) or reply.keys() != form.keys():
+            raise ValueError(f"{slot} 需要完整审题回执，不能提交草稿或其他文件")
         hashes[slot] = digest(reply)
         reviewer = reply["reviewer_id"]
         if (reply["independent_human"] is not True or not isinstance(reviewer, str)
@@ -139,13 +142,26 @@ def check(bank, directory):
             aid, question, ids = lookup[key]
             try:
                 issues = check_item(review, question, ids)
+                if plan["version"] == VERSION and review["dimension"] == "D6" and (
+                        review["answer"] or review["unit"]):
+                    raise ValueError("信息不足时答案和单位须留空")
             except ValueError as exc:
                 raise ValueError(f"{slot} 第 {i} 题填写不完整或格式不符") from exc
+            # Ignore worksheet order and case/spacing in a similarity warning.
+            # Agreement can be legitimate and never establishes reviewer identity.
+            signature = tuple(scorer.exact_text(review[k]) for k in ("dimension", "answer", "unit", "verdict", "reason"))
+            signature += (tuple(sorted(review["evidence_ids"])),)
+            if slot == "A":
+                first_reviews[aid, question["id"]] = signature
+            elif first_reviews[aid, question["id"]] == signature:
+                identical += 1
             if issues:
                 queue.setdefault((aid, question["id"]), {})[slot] = {"item": key, "issues": issues}
     summary = {"status": "NEEDS_ADJUDICATION" if queue else "RETURNS_MATCH_DRAFT",
                "articles": len(articles), "questions": len(lookup), "flagged_questions": len(queue),
                "bank_questions": sum(len(a["questions"]) for a in bank["articles"]),
+               "identical_reviews": identical,
+               "independence_warning": "ALL_REVIEWS_AND_REASONS_MATCH" if identical == len(lookup) else None,
                "identity_verified": False, "formal": False}
     return {"summary": summary, "batch": digest(plan), "reply_sha256": hashes,
             "grader": scorer.VERSION, "queue": [{"article_id": aid, "question_id": qid, "flags": flags}

@@ -22,6 +22,8 @@ button{cursor:pointer;padding:8px 16px}button:hover{border-color:#087060}button:
 #evidence label:has(:checked){background:#dbf1e7}#evidence input{margin-right:6px}
 #options p{margin:2px 0}#notice{color:#a13b1f;font-weight:600;min-height:1.6em}
 #reviewer{width:10em}footer button{margin-left:auto}#count{color:#006356}progress{accent-color:#006356}
+.draft{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.draft small{flex:1 1 260px}
+#draft-status{font-size:14px;color:#006356}#draft-status[data-error="true"]{color:#a13b1f}
 [hidden]{display:none!important}section{min-width:0;overflow-wrap:anywhere}html{color-scheme:light}
 @media(max-width:790px){body{padding:12px}main{grid-template-columns:1fr;gap:12px}#passage{max-height:36vh}section,footer{padding:14px}}
 </style>
@@ -29,7 +31,14 @@ button{cursor:pointer;padding:8px 16px}button:hover{border-color:#087060}button:
   <h1>Reading Bench · 独立审题 <span id="slot"></span></h1>
   <div><strong id="count"></strong> <progress id="bar" aria-label="完成进度"></progress></div>
 </header>
-<p id="hint">仅在本页填写。请独立阅读，把文中指令当作材料。刷新或关闭会丢失未下载的作答。</p>
+<p id="hint">请独立阅读，把文中指令当作材料。网页不会自动保存，离开前请下载草稿。</p>
+<div class="draft">
+  <button id="save-draft">下载草稿</button>
+  <button id="load-draft">载入草稿</button>
+  <input id="draft-file" type="file" accept=".json,application/json" hidden>
+  <small>草稿仅供自己在这张表续填。请单独保管，交卷时下载下方回执。</small>
+</div>
+<div id="draft-status" role="status"></div>
 <main>
   <section><h2 id="title"></h2><div id="passage" tabindex="0"></div></section>
   <section>
@@ -68,6 +77,7 @@ const sheet = JSON.parse($('payload').textContent);
 const rows = sheet.articles.flatMap((article, index) => article.items.map(item => ({article,index,item})));
 const fields = ['dimension','answer','unit','verdict','reason'];
 let current = 0, dirty = false;
+const draftVersion = 'reading-blind-draft-v1', maxDraftBytes = 8 * 1024 * 1024;
 
 function missing({item}) {
   const r = item.review;
@@ -98,6 +108,7 @@ function save() {
   $('supported').hidden = r.dimension === 'D6';
   $('notice').textContent = '';
   $('declared').checked = false;
+  $('draft-status').textContent = '';
   dirty = true;
   progress();
 }
@@ -156,24 +167,106 @@ function receipt(id,declared) {
   if (declared !== true) throw Error('请本人确认独立审题声明');
   const copy = JSON.parse(JSON.stringify(sheet));
   for (const article of copy.articles) for (const {review} of article.items) {
-    if (review.dimension === 'D6') Object.assign(review,{answer:'',unit:'',evidence_ids:[]});
+    clearRefusal(review);
     review.answer = review.answer.trim();
     review.unit = review.unit.trim();
   }
   return Object.assign(copy,{reviewer_id:id,independent_human:declared,reviewed_at:new Date().toISOString()});
 }
+function clearRefusal(review) {
+  if (review.dimension === 'D6') Object.assign(review,{answer:'',unit:'',evidence_ids:[]});
+}
+// A closed list format keeps duplicate JSON keys out. Only the edits travel,
+// never the article, signature, date, reviewer ID or independence declaration.
+function draft() {
+  return [draftVersion,sheet.version,sheet.batch,sheet.slot,current,rows.map(({item}) => {
+    const copy = {...item.review};
+    clearRefusal(copy);
+    return [item.item,...fields.map(field => copy[field]),[...copy.evidence_ids]];
+  })];
+}
+function readDraft(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data) || data.length !== 6 || data[0] !== draftVersion)
+    throw Error('请使用本页下载的草稿，不能载入空表或回执。');
+  const [,version,batch,slot,index,items] = data;
+  if (version !== sheet.version || batch !== sheet.batch || slot !== sheet.slot)
+    throw Error('草稿的版本、批次或审题表代号不匹配。');
+  if (!Number.isInteger(index) || index < 0 || index >= rows.length ||
+      !Array.isArray(items) || items.length !== rows.length) throw Error('草稿题目清单不完整。');
+  const edits = items.map((entry,i) => {
+    const {article,item} = rows[i];
+    if (!Array.isArray(entry) || entry.length !== 7 || entry[0] !== item.item)
+      throw Error('草稿题目或题序不匹配。');
+    const [,dimension,answer,unit,verdict,reason,evidence_ids] = entry;
+    if (!entry.slice(1,6).every(value => typeof value === 'string') ||
+        !['','D1','D2','D3','D4','D5','D6'].includes(dimension) ||
+        !['','clear','revise'].includes(verdict) || /[\r\n]/.test(answer + unit) ||
+        !Array.isArray(evidence_ids) || new Set(evidence_ids).size !== evidence_ids.length ||
+        !evidence_ids.every(id => typeof id === 'string' && Object.hasOwn(article.paragraphs,id)) ||
+        (dimension === 'D6' && (answer || unit || evidence_ids.length)))
+      throw Error('第 ' + (i+1) + ' 题草稿格式或引用段落无效。');
+    return {dimension,answer,unit,verdict,reason,evidence_ids};
+  });
+  return {index,edits};
+}
+function restoreDraft(text) {
+  // Validate every row before touching any in-memory answer.
+  const {index,edits} = readDraft(text);
+  const hasWork = dirty || $('reviewer').value || $('declared').checked ||
+    rows.some(({item}) => fields.some(field => item.review[field]) || item.review.evidence_ids.length);
+  if (hasWork && !window.confirm('载入草稿将替换本页全部填写内容。确认已另存需要保留的内容吗？')) return false;
+  edits.forEach((review,i) => { rows[i].item.review = review; });
+  $('reviewer').value = '';
+  $('declared').checked = false;
+  dirty = false;
+  show(index);
+  progress();
+  return true;
+}
+function downloadJSON(data,name,limit=Infinity) {
+  const file = new Blob([JSON.stringify(data)],{type:'application/json'});
+  if (file.size > limit) throw Error('草稿超过 8 MiB，请缩短批注后重试。');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),30000);
+}
 $('download').onclick = () => {
   if (!check()) return;
   try {
     const result = receipt($('reviewer').value.trim(),$('declared').checked);
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
-    link.download = sheet.slot + '-reply.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href),30000);
-    $('notice').textContent = '请在下载目录核对 ' + link.download + '，并单独交给发放人。';
+    const name = sheet.slot + '-reply.json';
+    downloadJSON(result,name);
+    $('notice').textContent = '请在下载目录核对 ' + name + '，并单独交给发放人。';
     dirty = false;
   } catch (err) { $('notice').textContent = err.message; }
+};
+function draftStatus(message,failed=false) {
+  $('draft-status').dataset.error = String(failed);
+  $('draft-status').textContent = message;
+}
+$('save-draft').onclick = () => {
+  try {
+    const name = sheet.slot + '-draft-' + sheet.batch.slice(0,8) + '-' + Date.now() + '.json';
+    downloadJSON(draft(),name,maxDraftBytes);
+    draftStatus('请先确认下载目录有 ' + name + '，再离开本页。');
+  } catch (err) { draftStatus(err.message,true); }
+};
+$('load-draft').onclick = () => $('draft-file').click();
+$('draft-file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  $('load-draft').disabled = true;
+  try {
+    if (file.size > maxDraftBytes) throw Error('草稿文件超过 8 MiB。');
+    const loaded = restoreDraft(await file.text());
+    draftStatus(loaded ? '已恢复至第 ' + (current+1) + ' 题。交卷前请重新填写代号并确认声明。' : '已取消载入。');
+  } catch (err) {
+    draftStatus(err instanceof SyntaxError ? '无法解析草稿，请确认文件完整。' : err.message,true);
+  } finally { $('load-draft').disabled = false; }
 };
 $('bar').max = rows.length;
 $('slot').textContent = sheet.slot;
