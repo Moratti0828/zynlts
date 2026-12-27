@@ -47,7 +47,8 @@ python3 -B scripts/verify_exp001.py --history
 
 ```sh
 trial="$(mktemp -d)"
-git clone --local . "$trial/repo"
+# 保留源文件的 LF 原字节，以免全局 autocrlf 改变摘要。
+git clone --local --config core.autocrlf=false --config core.eol=lf . "$trial/repo"
 git -C "$trial/repo" checkout --detach d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a
 python3 -B "$trial/repo/scripts/compare_short_f1.py" --output "$trial/replay"
 ```
