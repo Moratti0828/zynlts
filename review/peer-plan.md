@@ -52,4 +52,4 @@ git -C "$trial/repo" checkout --detach d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a
 python3 -B "$trial/repo/scripts/compare_short_f1.py" --output "$trial/replay"
 ```
 
-对照 `replay/result.json` 的 inputs、source_sha256、known_cases、runs 中逐次 output 和 errors。速度可不同，若候选中位耗时没有降低，复验者应报告该机未支持采用。只有对方实际交回结果后才能记作同伴重跑。
+对照 `replay/result.json` 的 inputs、source_sha256、known_cases、runs 中逐次 output 和 error。速度可不同，若候选中位耗时没有降低，复验者应报告该机未支持采用。只有对方实际交回结果后才能记作同伴重跑。

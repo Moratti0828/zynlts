@@ -1,0 +1,131 @@
+{
+  "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+  "approval_status": "author_proposed_not_teacher_approved",
+  "evidence": {
+    "FILE-verification": {
+      "path": "evidence/recheck-20261227/verification.json",
+      "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "sha256": "b2a304eee8b5e7adf687d360a62b753723f6e6a05d5ca384d0042569eb6f06ee",
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    "FILE-peer-regression": {
+      "path": "evidence/recheck-20261227/peer-regression.log",
+      "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "sha256": "715150572652c5011ffda452d40bdce18ce2715784315b66fadb1ba08656dc5d",
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    "FILE-result": {
+      "path": "evidence/recheck-20261227/defense-drill/result.json",
+      "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "sha256": "3818f9cd36b6ee5e00008e0b5227c8fafb6db1da1b14dd74d06a7738e0ea8a22",
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    "FILE-historical-f1": {
+      "path": "evidence/recheck-20261227/historical-f1.json",
+      "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "sha256": "202192edab5aed0f268784a3819b6b2ccc90bc2a042292898ca0612e58b99557",
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    "FILE-development-exclusion": {
+      "path": "evidence/recheck-20261227/development-exclusion.json",
+      "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "sha256": "c551e52d7fbc7bdc173fd1336e10b8f6a7efadf9b4f40a5f24928c193098c5ae",
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    "FILE-shortcut-audit": {
+      "path": "evidence/recheck-20261227/shortcut-audit.log",
+      "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "sha256": "e7c0125b646b516e372b5c8a0bdda73e0875d062334f9edbb8bb37be6d75cd93",
+      "declared_origin": "local_clean_clone_offline_check"
+    }
+  },
+  "criteria": [
+    {
+      "id": "RB-01",
+      "evidence_id": "FILE-verification",
+      "field": [
+        "git_head"
+      ],
+      "equals": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "scope": "验收报告中的代码版本对应本次发布候选。"
+    },
+    {
+      "id": "RB-02",
+      "evidence_id": "FILE-verification",
+      "field": [
+        "python_tests_without_skips"
+      ],
+      "equals": 175,
+      "scope": "只确认该报告记录了未跳过的 Python 测试数。"
+    },
+    {
+      "id": "RB-03",
+      "evidence_id": "FILE-peer-regression",
+      "field": [
+        "receipt_sha256_lf"
+      ],
+      "equals": "001fb8c8be1477af23b025f23a8ebbdf338356d9ebd9a0cdb79eab779daae11a",
+      "scope": "本地回放记录使用了 E8 来件的 LF 摘要。"
+    },
+    {
+      "id": "RB-04",
+      "evidence_id": "FILE-peer-regression",
+      "field": [
+        "archive",
+        "changed_on_existing_fields"
+      ],
+      "equals": [],
+      "scope": "既有逐题指标未变，不包括新诊断字段。"
+    },
+    {
+      "id": "RB-05",
+      "evidence_id": "FILE-result",
+      "field": [
+        "status"
+      ],
+      "equals": "PASS",
+      "scope": "内存故障注入与恢复演练汇总状态。"
+    },
+    {
+      "id": "RB-06",
+      "evidence_id": "FILE-historical-f1",
+      "field": [
+        "git_blobs_checked"
+      ],
+      "equals": 5,
+      "scope": "EXP-001 四份原始源文件和一份归档结果的 Git 核对数量。"
+    },
+    {
+      "id": "RB-07",
+      "evidence_id": "FILE-development-exclusion",
+      "field": [
+        "status"
+      ],
+      "equals": "BLOCKED",
+      "scope": "公开开发库必须被拒绝进入正式评测。"
+    },
+    {
+      "id": "RB-08",
+      "evidence_id": "FILE-shortcut-audit",
+      "field": [
+        "revision",
+        "human_review_count"
+      ],
+      "equals": 0,
+      "scope": "试审版尚无独立人审。"
+    },
+    {
+      "id": "RB-09",
+      "evidence_id": "FILE-shortcut-audit",
+      "field": [
+        "revision",
+        "by_scope",
+        "all",
+        "four_choice",
+        "longest_hits"
+      ],
+      "equals": 33,
+      "scope": "仅显示试审版已知猜题规则的命中数。"
+    }
+  ]
+}

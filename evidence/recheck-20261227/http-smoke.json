@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "model_calls": 0,
+  "runs_created": 0,
+  "bank": "dev-distractors-20261227",
+  "bank_sha256": "8ef82c72e9fb4a994df16013e38e7ae403bfc19c3059c756162679c3f3c49eec",
+  "formal_eligible": false,
+  "selected": 3,
+  "versions": {
+    "prompt_version": "reading-prompt-v2.2-neutral-20261227",
+    "grader_version": "reading-grader-v2.2-response-evidence-20261223",
+    "runner_version": "reading-runner-v2.2-context-reference-20261024"
+  },
+  "explicit_limit_2": "显式选题命中 3 道，超过上限 2 道。请减少所选题目或提高上限。"
+}

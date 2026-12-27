@@ -1,0 +1,223 @@
+{
+  "reviewer_version": "evidence-review-v2",
+  "target_version": "26231e361e5d0fbb9451d89789066951a9e3d786",
+  "contract_status": "author_proposed_not_teacher_approved",
+  "execution": "read_only_no_independent_rerun",
+  "results": [
+    {
+      "criterion_id": "RB-01",
+      "status": "PASS",
+      "scope": "验收报告中的代码版本对应本次发布候选。",
+      "evidence_ids": [
+        "FILE-verification"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "git_head"
+        ],
+        "actual": "26231e361e5d0fbb9451d89789066951a9e3d786",
+        "expected": "26231e361e5d0fbb9451d89789066951a9e3d786"
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-02",
+      "status": "PASS",
+      "scope": "只确认该报告记录了未跳过的 Python 测试数。",
+      "evidence_ids": [
+        "FILE-verification"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "python_tests_without_skips"
+        ],
+        "actual": 175,
+        "expected": 175
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-03",
+      "status": "PASS",
+      "scope": "本地回放记录使用了 E8 来件的 LF 摘要。",
+      "evidence_ids": [
+        "FILE-peer-regression"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "receipt_sha256_lf"
+        ],
+        "actual": "001fb8c8be1477af23b025f23a8ebbdf338356d9ebd9a0cdb79eab779daae11a",
+        "expected": "001fb8c8be1477af23b025f23a8ebbdf338356d9ebd9a0cdb79eab779daae11a"
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-04",
+      "status": "PASS",
+      "scope": "既有逐题指标未变，不包括新诊断字段。",
+      "evidence_ids": [
+        "FILE-peer-regression"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "archive",
+          "changed_on_existing_fields"
+        ],
+        "actual": [],
+        "expected": []
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-05",
+      "status": "PASS",
+      "scope": "内存故障注入与恢复演练汇总状态。",
+      "evidence_ids": [
+        "FILE-result"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "status"
+        ],
+        "actual": "PASS",
+        "expected": "PASS"
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-06",
+      "status": "PASS",
+      "scope": "EXP-001 四份原始源文件和一份归档结果的 Git 核对数量。",
+      "evidence_ids": [
+        "FILE-historical-f1"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "git_blobs_checked"
+        ],
+        "actual": 5,
+        "expected": 5
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-07",
+      "status": "PASS",
+      "scope": "公开开发库必须被拒绝进入正式评测。",
+      "evidence_ids": [
+        "FILE-development-exclusion"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "status"
+        ],
+        "actual": "BLOCKED",
+        "expected": "BLOCKED"
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-08",
+      "status": "PASS",
+      "scope": "试审版尚无独立人审。",
+      "evidence_ids": [
+        "FILE-shortcut-audit"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "revision",
+          "human_review_count"
+        ],
+        "actual": 0,
+        "expected": 0
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    },
+    {
+      "criterion_id": "RB-09",
+      "status": "PASS",
+      "scope": "仅显示试审版已知猜题规则的命中数。",
+      "evidence_ids": [
+        "FILE-shortcut-audit"
+      ],
+      "evidence_level": "STATIC",
+      "source": "static_inspection",
+      "score_suggestion": null,
+      "human_signoff": "pending",
+      "finding": "Recorded field matches the fixed assertion.",
+      "missing_evidence": [],
+      "suggested_check": "Review the cited result and its provenance.",
+      "observation": {
+        "field": [
+          "revision",
+          "by_scope",
+          "all",
+          "four_choice",
+          "longest_hits"
+        ],
+        "actual": 33,
+        "expected": 33
+      },
+      "declared_origin": "local_clean_clone_offline_check"
+    }
+  ],
+  "limits": "Field checks do not establish origin, semantic support, security, personal ability or final grade.",
+  "contract_sha256": "4352723c4f04ea81921a84444c2084d535f69ce8eacddc74b5d3709ee507954f"
+}

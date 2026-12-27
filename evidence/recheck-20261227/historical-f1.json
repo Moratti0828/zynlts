@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "cases": 26,
+  "checked_values": 3120,
+  "archived_median_s": {
+    "baseline": 0.0163801250000688,
+    "candidate": 0.012949208000463841
+  },
+  "archived_decision": "limited_adoption",
+  "retimed": false,
+  "archived_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "archived_result_sha256": "7495d76dd7acc26846acf2ce3c943168cc6f2ef8bc73ae68fe1ce28a609d242a",
+  "git_blobs_checked": 5
+}
