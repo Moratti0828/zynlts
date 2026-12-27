@@ -32,3 +32,24 @@
 ## E3 Finding 与回归
 
 按findings.md记录目标版本、最小输入、实际/预期、证据、影响、修复commit和回归。所有确认阻断问题都记录，展示可选3条。自己的自测不能冒充伙伴验收。完成门槛是对方自己的新结果和范围说明，签署人/时间目前为空（未执行）。
+
+## 12 月补充的 EXP-001 复核入口
+
+11 月首次公开协议与数值记录的版本为 [d80c5f9](https://github.com/Moratti0828/zynlts/tree/d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a)。两份文件随同一提交公开，无法从 Git 独立确认执行前登记的时间顺序。后续评分器文件有变化，因此应分开核对原件和当前行为。
+
+在完整克隆的仓库根目录运行以下命令。它只读取旧文件，以当前两种实现复算固定输入，再核对 6 条历史运行的 3,120 个输出、执行顺序、中位数和采用条件。预期 5 份历史文件指纹一致。此操作不重新计时。在浅克隆或源码压缩包中可去掉 `--history`，此时不校验历史 Git 对象。
+
+```sh
+python3 -B scripts/verify_exp001.py --history
+```
+
+如需独立测量 11 月两种实现的成本，使用新的目录和 Python 3.12。保留运行机器信息、完整输出和失败记录。以下示例在本地创建临时副本，不更改当前分支。
+
+```sh
+trial="$(mktemp -d)"
+git clone --local . "$trial/repo"
+git -C "$trial/repo" checkout --detach d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a
+python3 -B "$trial/repo/scripts/compare_short_f1.py" --output "$trial/replay"
+```
+
+对照 `replay/result.json` 的 inputs、source_sha256、known_cases、runs 中逐次 output 和 errors。速度可不同，若候选中位耗时没有降低，复验者应报告该机未支持采用。只有对方实际交回结果后才能记作同伴重跑。
