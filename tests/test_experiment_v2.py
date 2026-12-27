@@ -175,6 +175,19 @@ class ExperimentV2Contract(unittest.TestCase):
                 self.create(**params)
             self.assertEqual(server.all_objects("run"), [])
 
+    def test_optional_title_falls_back_to_frozen_id_without_changing_the_bank(self):
+        del self.article["title"]
+        identity = self.create(question_limit=1)
+        raw = '{"answer":"SECRET_GOLD","unit":"","evidence_ids":["article:p001"],"confidence":1,"abstain":false}'
+        with patch.object(server, "model_status", return_value=self.model), \
+             patch.object(runner, "prepare_budget", return_value=self.preflight), \
+             patch.object(runner, "call_model", return_value=(raw, {})):
+            runner.execute_run(identity, server)
+        run = server.get("run", identity)
+        self.assertEqual(run["status"], "completed")
+        self.assertEqual(run["results"][0]["article_title"], "article")
+        self.assertNotIn("title", run["snapshots"]["bank"]["articles"][0])
+
     def test_exact_pair_preview_execution_and_export_match(self):
         stem = self.article["questions"][0]["prompt"]
         self.article["questions"][0]["prompt"] += " Give only its name."

@@ -405,7 +405,7 @@ def execute_run(identity, bridge):
             prompt = messages(article, question, run["config"]["mode"])
             record = budget(model, prompt, run["config"])
             row = {"model_id": model["id"], "model_name": model["name"], "article_id": article["id"],
-                "article_title": article["title"], "article_sha256": article["presented_text_sha256"],
+                "article_title": article.get("title") or article["id"], "article_sha256": article["presented_text_sha256"],
                 "question_id": question["id"], "question": question["prompt"], "prompt": question["prompt"],
                 "presented_question": public_prompt(question["prompt"]),
                 "language": article["language"], "dimension": question["dimension"], "kind": question["kind"],
