@@ -19,7 +19,7 @@ def select_articles(bank, request):
     articles = [by_id[aid] for aid in aids]
     ids = pairs = None
     if "question_pairs" in request:
-        if request.get("question_ids") is not None:
+        if "question_ids" in request:
             raise ValueError("请选择一种选题方式：question_pairs 或 question_ids")
         values = request["question_pairs"]
         if not isinstance(values, list) or not values:
@@ -33,7 +33,7 @@ def select_articles(bank, request):
             if key in pairs:
                 raise ValueError(f"重复选题：{key[0]} / {key[1]}")
             pairs.add(key)
-    elif request.get("question_ids") is not None:
+    elif "question_ids" in request:
         ids = _id_list(request["question_ids"], "题目")
 
     selected = []

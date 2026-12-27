@@ -26,6 +26,8 @@ const recentBank = {id:'recent-test',schema_version:'reading-bank-v2',bank_versi
   articles:[{id:'recent-a',language:'zh',source_cluster_id:'recent-a',questions:[{id:'q01',prompt:'fixture'}]}]};
 const requests = [];
 let stalePreview = false;
+let previewOverride = {};
+const versions = {prompt_version:'p',runner_version:'r',grader_version:'g'};
 const sandbox = {
   document: {querySelector: element,querySelectorAll:()=>[],addEventListener:()=>{},hidden:false},
   window: {addEventListener:()=>{},scrollY:0},
@@ -38,7 +40,9 @@ const sandbox = {
       const pairs = body.question_pairs || publicBank.articles.flatMap(a =>
         a.questions.map(q => ({article_id:a.id,question_id:q.id}))).slice(0,body.question_limit);
       return {ok:true,status:200,json:async()=>({question_pairs:pairs,source_bank_sha256:stalePreview ? 'changed' : publicBank.bank_sha256,
-        selection_sha256:'preview-checksum'})};
+        selection_sha256:'preview-checksum',version:'reading-selection-v2',versions,
+        rule:body.question_pairs ? 'question_pairs' : 'article_order', selected_questions:pairs.length,
+        source_bank_questions:state.bank.articles.reduce((n,a)=>n+a.questions.length,0), ...previewOverride})};
     }
     const payload = url === '/api/v2/banks/public-test' ? {bank:publicBank} :
       url === '/api/v2/banks/recent-test' ? {bank:recentBank} :
@@ -124,6 +128,7 @@ async function main() {
   assert.equal(submitted.strict_time,false);
   assert.equal(submitted.allow_draft,true);
   assert.equal(submitted.expected_selection_sha256,'preview-checksum');
+  assert.deepEqual(submitted.expected_versions,versions);
   assert.equal('question_pairs' in submitted,false);
   checks++;
 
@@ -153,6 +158,20 @@ async function main() {
   const exact = JSON.parse(requests.findLast(r=>r.url==='/api/v2/runs').options.body);
   assert.deepEqual(exact.question_pairs,[{article_id:other.id,question_id:question.id}]);
   const posted = requests.filter(r=>r.url==='/api/v2/runs').length;
+  for (previewOverride of [{versions:{}},{selected_questions:true},{source_bank_questions:0},{rule:'article_order'}]) {
+    await api.launchV2Run();
+    assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
+  }
+  previewOverride = {};
+  checks++;
+  state.bank.formal_eligible = true;
+  state.bank.counts = {questions:state.bank.articles.reduce((n,a)=>n+a.questions.length,0)};
+  assert.equal(api.v2CanLaunch(),false);
+  assert.match(api.renderV2Experiment(),/正式评测须覆盖全库/);
+  await api.launchV2Run();
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
+  state.bank.formal_eligible = false;
+  checks++;
   stalePreview = true;
   await api.launchV2Run();
   assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);

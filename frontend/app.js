@@ -566,6 +566,9 @@
     if (!state.v2Articles.size) return '请先选择至少一篇文章。';
     if (state.v2Exact && count > limit) return `已选 ${count} 道，超过上限 ${limit} 道。请减少题目或提高上限。`;
     if (state.v2Exact && !count) return '请在指定文章中至少勾选一道题。';
+    if (state.bank?.formal_eligible && count !== state.bank.counts?.questions) {
+      return `正式评测须覆盖全库 ${state.bank.counts?.questions ?? '全部'} 题，当前仅选 ${count} 题。请全选文章并调高上限。`;
+    }
     return '';
   }
   function v2CanLaunch(count = v2PlannedPairs().length) {
@@ -705,7 +708,13 @@
           body !== JSON.stringify(v2RunPayload(v2PlannedPairs()))) {
         throw new Error('预览期间实验设置已变更，尚未启动。请核对后重新运行。');
       }
-      if (preview.source_bank_sha256 !== bankHash || !preview.selection_sha256 ||
+      const total = state.bank.articles.reduce((n, article) => n + article.questions.length, 0);
+      if (preview.version !== 'reading-selection-v2' || preview.source_bank_sha256 !== bankHash ||
+          preview.rule !== (payload.question_pairs ? 'question_pairs' : 'article_order') ||
+          preview.selected_questions !== pairs.length || preview.source_bank_questions !== total ||
+          !['prompt_version', 'runner_version', 'grader_version'].every(k =>
+            typeof preview.versions?.[k] === 'string' && preview.versions[k].trim()) ||
+          !preview.selection_sha256 || !Array.isArray(preview.question_pairs) ||
           preview.question_pairs.length !== pairs.length || !pairs.every((p,i) =>
             p.article_id === preview.question_pairs[i].article_id && p.question_id === preview.question_pairs[i].question_id)) {
         throw new Error('服务器选题与页面清单不一致，请刷新题库后重新核对。');

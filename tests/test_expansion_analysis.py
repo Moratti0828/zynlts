@@ -61,6 +61,7 @@ class ExpansionAnalysisTests(unittest.TestCase):
 
         def old_format(run):
             run["config"]["grader_version"] = legacy
+            run["selection"]["versions"]["grader_version"] = legacy
             manifest["jobs"][0]["actual_config"] = run["config"]
             for row in run["results"]:
                 row["metrics"].pop("selected_evidence_ids")
@@ -81,6 +82,7 @@ class ExpansionAnalysisTests(unittest.TestCase):
 
         def old_prompt(run):
             run["config"]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
+            run["selection"]["versions"]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
             manifest["jobs"][0]["actual_config"] = run["config"]
 
         self.rewrite_run(path, manifest, old_prompt)

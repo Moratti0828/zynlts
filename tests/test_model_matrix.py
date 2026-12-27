@@ -148,6 +148,37 @@ class MatrixRecoveryTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_null_filter_never_falls_back_to_auto_or_ignores_mixed_modes(self):
+        pair = {"article_id": "article-zh", "question_id": "q01"}
+        for request in ({"question_ids": None}, {"question_pairs": None},
+                        {"question_pairs": [pair], "question_ids": None}):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                experiment.select_articles(self.api.bank, request)
+
+    def test_bad_claims_stop_before_creation_and_fail_export_readback(self):
+        args = arguments(self.path, ["with_context"])
+        args.question_pair = [("article-zh", "q01")]
+        request = self.api.request
+        changes = {"rule": "article_order", "versions": {"grader_version": "mismatch"},
+                   "source_bank_questions": 0, "selected_questions": True}
+        for field, value in changes.items():
+            def changed(path, body=None, raw=False):
+                result = request(path, body, raw)
+                if path.endswith("/preview"):
+                    result[field] = value
+                return result
+            with self.subTest(preview=field), patch.object(self.api, "request", changed):
+                with self.assertRaisesRegex(ValueError, "creation stopped"):
+                    run_quietly(args, self.api)
+                self.assertEqual(self.api.calls["POST", "/api/v2/runs"], 0)
+        manifest = run_quietly(args, self.api)
+        job = manifest["jobs"][0]
+        for field, value in changes.items():
+            run = copy.deepcopy(self.api.runs[job["run_id"]])
+            run["selection"][field] = value
+            with self.subTest(export=field), self.assertRaisesRegex(ValueError, "selection metadata"):
+                matrix.assert_run_identity(run, job, manifest)
+
     def test_all_selection_modes_stop_before_creating_on_source_change(self):
         for mode in ("auto", "ids", "pairs"):
             api = FakeApi()
