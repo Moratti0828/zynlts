@@ -7,6 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -14,12 +17,19 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-tokenizer.txt
-      - run: python scripts/verify_course.py --output evidence/ci-${{ github.run_id }}
+      - name: Rehearse the peer procedure in a clean checkout
+        run: |
+          python -B -S scripts/peer_bundle.py run --target "$GITHUB_SHA" --output var/ci-bundle
+          python -B -S scripts/peer_bundle.py check var/ci-bundle --target "$GITHUB_SHA"
+      - run: python scripts/verify_course.py --history --output evidence/ci-${{ github.run_id }}
       - run: python scripts/compare_short_f1.py --output evidence/experiment-${{ github.run_id }}
+      - name: Check timings and outputs against the current commit
+        run: python -B -S scripts/verify_exp001.py --history --replicate evidence/experiment-${{ github.run_id }}/result.json --source-commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: verification-${{ github.run_id }}
           path: |
+            var/ci-bundle
             evidence/ci-${{ github.run_id }}
             evidence/experiment-${{ github.run_id }}

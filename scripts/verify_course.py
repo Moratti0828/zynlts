@@ -54,11 +54,17 @@ def main(argv=None):
         ('paired-pilot', [sys.executable, '-B', '-S', 'scripts/paired_pilot.py', 'verify', 'evidence/dev-pair-01']),
         ('source-readiness', [sys.executable, '-B', '-S', 'scripts/audit_source_readiness.py',
                               '--check', 'evidence/strict-20261227/source-readiness.json']),
+        ('source-dates', [sys.executable, '-B', '-S', 'scripts/source_dates.py',
+                          '--check', 'evidence/source-dates/summary.json']),
+        ('sv-current', [sys.executable, '-B', '-S', 'scripts/verify_sv_current.py']),
         ('sv-replay', [sys.executable, '-B', '-S', 'scripts/verify_sv_review.py']),
         ('defense-drill', [sys.executable, 'scripts/course_defense_drill.py', '--output', str(args.output.resolve() / 'defense-drill')]),
     ]
     if args.history:
         checks.extend([
+            ('iteration-history', [sys.executable, '-B', '-S', 'scripts/verify_iteration.py', '--current',
+                                   '--check', 'evidence/milestones/iteration.json']),
+            ('milestone-history', [sys.executable, '-B', '-S', 'scripts/trace_milestones.py']),
             ('source-history', [sys.executable, '-B', '-S', 'scripts/verify_provenance.py', '--require-history']),
             ('exp001-original', [sys.executable, '-B', '-S', 'scripts/verify_exp001.py', '--history',
                                  '--replicate', 'evidence/strict-20261227/original-linux.json',
@@ -90,7 +96,8 @@ def main(argv=None):
                          'log_sha256': hashlib.sha256(log.read_bytes()).hexdigest()})
     count = test_count((args.output / 'python-tests.log').read_text(encoding='utf-8'))
     paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend', 'data/diagnostics', 'data/annotation',
-                                         'review/round-2', 'review/receipts', 'review/sv-q14', 'evidence/dev-pair-01']
+                                         'review/round-2', 'review/receipts', 'review/sv-q14', 'evidence/dev-pair-01',
+                                         'evidence/milestones', 'evidence/source-dates']
                     for p in (ROOT / directory).rglob('*')
                     if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('.')}
                    | set((ROOT / 'data/candidates').glob('*/source-discovery.json'))
