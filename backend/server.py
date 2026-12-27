@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .scoring import VERSION as GRADER_VERSION, grade, summarize
 from .corpus_workspace import workspace_summary, workspace_article
 from . import experiment_v2, live_demo
+from .benchmark_v2 import unique_fields
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get("READING_BENCH_DATA_DIR", str(ROOT / "var")))
@@ -519,7 +520,7 @@ class Handler(BaseHTTPRequestHandler):
             cap = 20_000_000 if path == "/api/v2/banks" else 2_000_000
             if length > cap or length < 0:
                 raise ValueError("请求体大小无效或超限")
-            body = json.loads(self.rfile.read(length) or b"{}")
+            body = json.loads(self.rfile.read(length) or b"{}", object_pairs_hook=unique_fields)
             if not isinstance(body, dict):
                 raise ValueError("请求必须是JSON对象")
             if path == "/api/models":

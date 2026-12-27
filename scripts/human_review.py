@@ -20,15 +20,8 @@ VERSION = "reading-blind-review-v1"
 EMPTY = {"dimension": "", "answer": "", "unit": "", "evidence_ids": [], "verdict": "", "reason": ""}
 
 
-def unique_fields(pairs):
-    record = dict(pairs)
-    if len(record) != len(pairs):
-        raise ValueError("JSON 对象含重复字段")
-    return record
-
-
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_fields)
+    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=scorer.unique_fields)
 
 
 def save(path, value):

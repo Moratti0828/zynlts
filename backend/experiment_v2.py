@@ -42,7 +42,7 @@ def banks(bridge):
     for path in sorted((bridge.ROOT / "data" / "annotation").glob("*.json")):
         if path.stat().st_size > 20_000_000:
             continue
-        value = json.loads(path.read_text(encoding="utf-8-sig"))
+        value = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=scorer.unique_fields)
         if isinstance(value, dict) and value.get("schema_version") == "reading-bank-v2":
             found[path.stem] = value
     for record in bridge.all_objects("bank_v2"):
@@ -273,7 +273,7 @@ def parse_response(raw):
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     try:
-        value = json.loads(text)
+        value = json.loads(text, object_pairs_hook=scorer.unique_fields)
     except json.JSONDecodeError:
         raise ValueError("模型未返回有效JSON，原始响应保留并计失败") from None
     scorer.validate_response(value)

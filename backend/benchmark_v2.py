@@ -207,6 +207,14 @@ def validate_bank(bank, allow_draft=False):
     return articles
 
 
+def unique_fields(pairs):
+    """Reject ambiguous JSON before a decoder silently keeps only the final value."""
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("JSON 对象含重复字段")
+    return record
+
+
 def validate_response(response, *, legacy=False):
     """The runner and offline importer must accept the same five-field payload."""
     if not isinstance(response, dict) or not isinstance(response.get("answer"), str) or type(response.get("abstain")) is not bool:

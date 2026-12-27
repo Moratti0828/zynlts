@@ -15,15 +15,8 @@ if __name__ == "__main__":
 from backend import benchmark_v2 as scorer
 
 
-def unique_fields(items):
-    obj = dict(items)
-    if len(items) != len(obj):
-        raise ValueError("Duplicate JSON fields")
-    return obj
-
-
 def load(path):
-    return json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
+    return json.loads(path.read_bytes(), object_pairs_hook=scorer.unique_fields)
 
 
 def digest(raw):
@@ -168,7 +161,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         raw = args.bank.read_bytes() if args.bank else None
-        bank = json.loads(raw, object_pairs_hook=unique_fields) if raw is not None else None
+        bank = json.loads(raw, object_pairs_hook=scorer.unique_fields) if raw is not None else None
         if raw is not None and not isinstance(bank, dict):
             raise ValueError("Bank must be an object")
         report = audit(bank)
