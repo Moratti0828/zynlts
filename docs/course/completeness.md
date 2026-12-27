@@ -9,14 +9,16 @@
 | 填报项 | 已提交的材料 | 可核查的内容 |
 |---|---|---|
 | 需求 | [问题框架](problem-frame.md) | 使用者、实验流程、项目范围和验收前提 |
-| 规约 | [规格](../specification.md) · [验收矩阵](acceptance-matrix.md) | READ-01 至 READ-20 的验收条件及对应测试 |
+| 规约 | [规格](../specification.md) · [验收矩阵](acceptance-matrix.md) | READ-01 至 READ-26 的验收条件及对应测试 |
 | ADR、前置调研与研究路线 | [文献调研](../literature-review-20261013.md) · [研究路线](../research-and-experiment-plan-20261013.md) · [ADR-001 平台架构](../adr/ADR-001-runtime.md) · [ADR-002 短答评分](../adr/ADR-002-f1-counter.md) | ADR-001 补记架构取舍，ADR-002 记录词频计数的实验依据，[ADR-003](../adr/ADR-003-selection-and-scoring.md) 记录选题与评分取舍 |
 | 项目级 Harness | [开发与 AI 操作约定](../../Harness.md) · [仓库地图](repository-map.md) · [验证脚本](../../scripts/verify_course.py) | 开发规范、日志与可观测性、停止与恢复、离线验收命令 |
 | Global、Plan、Tasks | [项目目标](../../Global.md) · [里程碑](../../Plan.md) · [任务卡](../../Tasks.md) | 每个里程碑的状态，8 张任务卡的依赖和验收动作 |
-| 可执行代码与评测证据 | [后端](../../backend/) · [前端](../../frontend/) · [测试用例](../../tests/) · [最新验收记录](../../evidence/release-20261227/README.md) · [F1 实验原始结果](../../evidence/EXP-001-20261117/result.json) | 可复跑平台测试，并逐轮核对两种 F1 实现的输出和耗时 |
+| 可执行代码与评测证据 | [后端](../../backend/) · [前端](../../frontend/) · [测试用例](../../tests/) · [最新验收记录](../../evidence/recheck-20261227/README.md) · [F1 实验原始结果](../../evidence/EXP-001-20261117/result.json) | 可复跑平台测试，并逐轮核对两种 F1 实现的输出和耗时 |
 | 其他（数据集、训练或微调说明） | [语料来源](../corpus-provenance.md) · [公开参考集](../public-reference-datasets-20261024.md) · [项目说明](../../README.md#历史实验与数据) | 记录了数据来源和使用范围。本项目评测已有模型，未训练或微调模型 |
 
 ### 12 月复查
+
+- [再次克隆主干后的复查](../../evidence/recheck-20261227/README.md)通过 175 项 Python 测试和 29 项前端检查。复查发现题面偏差、正式准入与跨进程重启问题，另有版本和导出边界的回归记录。
 
 - [本组的六项修复](../../review/findings.md)包括公开基线、补丁 SHA-256、对应提交和独立原件。反向评阅见[本组对 SparseVision-CLI 的报告](../../review/sparsevision.md)。
 - [12 月 23 日验收](../../evidence/peer-round2-20261223-retest/verification.json)通过 120 项 Python 测试、23 项前端检查。12 月 27 日增加批处理版本保护、盲审、隐藏集准入与同伴回归检查。

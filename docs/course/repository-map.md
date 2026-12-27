@@ -12,3 +12,9 @@
 | 实现 | backend/server.py、experiment_v2.py、benchmark_v2.py、live_demo.py；frontend/ |
 
 旧docs/course-slides-extracted.md对应早期课件提取；本轮课程要求以completeness.md列出的本地PPT页码为准。课程原PPT与图片不进入发布仓库；不是运行依赖。
+
+## 陌生读者定位
+
+12 月 27 日，一名未继承本轮对话的 AI 复查者先只读[维护入口](../../AGENTS.md)，给出以下定位记录。此项只检查入口可读性。
+
+> Reading Bench 用固定模型评测中英文阅读。后端从 server.py 进入选题、执行、评分，前端在 app.js。先跑 verify_peer、audit_shortcuts，再用 verify_course 全检。

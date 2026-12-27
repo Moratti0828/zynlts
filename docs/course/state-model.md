@@ -9,7 +9,8 @@ stateDiagram-v2
     running --> failed: 版本变更或终止性错误/全部失败
     running --> cancelled: 当前请求结束后停止
     queued --> interrupted: 服务重启
-    running --> interrupted: 服务重启
+    running --> interrupted: 服务重启，尚有未完成项或核对失败
+    running --> completed: 重启时全部结果已落盘且核对通过，至少一项成功
     interrupted --> queued: v2校验快照后仅续未完成项
     cancelled --> queued: v2显式续跑
     failed --> queued: v2仍有未完成项且快照一致
