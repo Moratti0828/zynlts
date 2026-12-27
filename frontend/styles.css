@@ -181,3 +181,11 @@
 #v2-choices { margin-top: 10px; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
 #v2-choices .article-option:focus-within { outline: 2px solid var(--teal); outline-offset: -2px; }
 #v2-selection-warning { color: var(--danger); font-size: 12px; }
+
+.archive-studies{padding:clamp(18px,3vw,32px);margin:18px 0}
+.archive-studies h2,.archive-studies h3{margin:0 0 8px}
+.archive-studies p,.archive-studies small{color:var(--muted);line-height:1.65}
+.archive-studies .archive-comparison{margin:18px 0 10px}
+.archive-studies .archive-comparison section{display:flex;flex-direction:column;align-items:start}
+.archive-studies .archive-comparison p{margin:0 0 16px;flex:1}
+.archive-studies a{text-decoration:none}

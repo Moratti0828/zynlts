@@ -100,5 +100,36 @@ $('reset').onclick();$('kind').value='unanswerable';$('kind').onchange();
 assert.equal(state.list.length,8);
 assert.match($('reference').textContent,/应拒答/);
 assert.equal($('passage').open,false);
+$('metric').value='evidence';$('metric').onchange();
+assert.equal(state.list.length,24);
+assert.equal($('unknown-option').disabled,true);
+assert.equal(state.list.every(p=>p.kind!=='unanswerable'),true);
+buttons.B_only.onclick();assert.equal(state.list.length,1);
+$('metric').value='joint';$('metric').onchange();
+assert.equal(state.list.length,24);
+$('metric').value='answer';$('metric').onchange();
+assert.equal(state.list.length,32);
+assert.equal($('unknown-option').disabled,false);
 """
         subprocess.run(["node"], input=harness, text=True, check=True, timeout=10)
+
+    def test_only_the_citation_schema_changes_in_constraint_mode(self):
+        from scripts import citation_trial
+        from unittest.mock import patch
+        header, jobs = citation_trial.plan()
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            pilot.write(dest / "plan.json", {"design": header, "started": "2026-12-27T10:00:00+00:00",
+                        "dependencies":{"tokenizers":"test", "jinja2":"test"}, "ollama":{"version":"mock"}})
+            with (dest / "rows.jsonl").open("w", encoding="utf-8") as out:
+                for identity, a, q, _ in jobs:
+                    row = dict(identity, raw="{}", score=citation_trial.score(a,q,"{}"), elapsed_s=0.1,
+                               endpoint="ollama_generate_raw", planned_tokens=50, input_tokens=50,
+                               output_tokens=2, finish="stop", prompt_sha256=identity["messages_sha256"])
+                    print(json.dumps(row), file=out)
+            pilot.verify(dest, finalize=True, trial=citation_trial.TRIAL)
+            with patch.object(pilot, "Loopback", side_effect=AssertionError("No inference in the viewer")):
+                data = view.build_data(dest)
+            for pair in data["pairs"]:
+                self.assertEqual(pair["A"]["messages_sha256"], pair["B"]["messages_sha256"])
+                self.assertNotEqual(pair["A"]["format_sha256"], pair["B"]["format_sha256"])

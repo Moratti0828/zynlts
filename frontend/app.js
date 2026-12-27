@@ -124,7 +124,20 @@
     const summary = `<section class="panel archive-summary"><div><p class="answer-label">历史实验 · ${date(data.archived_at)}</p><h2>模型与数据扩展实验</h2><p>${number(counts.runs)} 次运行 · ${number(counts.models)} 个模型 · 归档提交 <code>${esc(data.evidence_commit.slice(0,7))}</code></p></div>
       <div><span>模型调用</span><strong>${number(counts.attempts)}</strong></div>
       <a href="#archive:errors"><span>响应错误</span><strong>${number(counts.response_errors)}</strong><small>查看分类 ↓</small></a></section>`;
-    if (!group) return head + summary;
+    if (!group) return head + summary + `
+      <section class="panel archive-studies" aria-labelledby="study-heading">
+        <h2 id="study-heading">同一道题，换一个条件</h2>
+        <p>每次对照包含中英文各两篇、32 对真实作答。打开后可切换答案、证据和联合正确率，逐题核对原文。无需运行模型。</p>
+        <div class="archive-comparison">
+          <section><h3>改写题面，回答有变化吗？</h3>
+            <p>对比原题与中性题干、改写干扰项。两项修改同时发生。</p>
+            <a class="button button-secondary" href="/comparisons?study=dev-pair-01">查看题面对照 →</a></section>
+          <section><h3>编号填对了，段落也选对了吗？</h3>
+            <p>保持题目和消息不变，只限定能写进答案的段落编号。</p>
+            <a class="button button-secondary" href="/comparisons?study=dev-id-02">查看证据对照 →</a></section>
+        </div>
+        <small>两批材料互不重复，均为公开开发题。模型相同，结果仅供诊断。</small>
+      </section>`;
     const reasons = archiveReasons.map(reason => ({...reason, rows:cases.filter(r => r.error === reason.error)}));
     const other = cases.filter(r => !archiveReasons.some(reason => reason.error === r.error));
     if (other.length) reasons.push({id:'other',label:'其他响应错误',rule:'触发的具体规则见下方归档错误。',rows:other});

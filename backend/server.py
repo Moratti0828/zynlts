@@ -433,6 +433,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/health":
                 return self.json({"status": "ok", "version": APP_VERSION})
+            if path in ("/api/archive/paired/dev-pair-01", "/api/archive/paired/dev-id-02"):
+                from scripts.render_paired_pilot import build_data
+                try:
+                    result = build_data(ROOT / "evidence" / path.rsplit("/", 1)[1])
+                    if result["design"]["protocol"].lower() != path.rsplit("/", 1)[1]:
+                        raise ValueError("Wrong study")
+                except (ValueError, TypeError, KeyError, OSError, StopIteration, AttributeError):
+                    return self.json({"error": "对照归档未通过完整性检查"}, 409)
+                return self.json(result)
             if path == "/api/archive/20261025":
                 from .archive import response_errors
                 return self.json(response_errors(ROOT))
@@ -505,7 +514,9 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError("导出格式仅支持json或csv")
                 return self.send_bytes(data, mime, extra={"Content-Disposition": f'attachment; filename="{run["id"]}.{fmt}"'})
-            files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css"}
+            files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css",
+                     "/comparisons": "paired-pilot.html", "/paired-loader.js": "paired-loader.js",
+                     "/paired-view.js": "paired-view.js"}
             if path in files:
                 p = ROOT / "frontend" / files[path]
                 mime = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}[p.suffix]

@@ -1,4 +1,4 @@
-"""Package the verified public DEV-PAIR-01 rows into one offline comparison page."""
+"""Package either verified public paired run into one offline comparison page."""
 import argparse
 import hashlib
 import json
@@ -23,8 +23,13 @@ def reference(q):
 
 
 def build_data(folder):
-    report = pilot.verify(folder)
-    design, jobs = pilot.plan()
+    if pilot.read(folder / "plan.json")["design"]["protocol"] == "DEV-ID-02":
+        from scripts import citation_trial
+        report = citation_trial.verify(folder)
+        design, jobs = citation_trial.plan()
+    else:
+        report = pilot.verify(folder)
+        design, jobs = pilot.plan()
     # Read only the checked byte sequence, even if the evidence is replaced mid-export.
     raw = (folder / "rows.jsonl").read_bytes()
     if hashlib.sha256(raw).hexdigest() != report["rows_sha256"]:
@@ -50,16 +55,21 @@ def build_data(folder):
         pairs[aid, qid][arm] = dict(task=task, raw=row["raw"], answer=answer, issue=issue,
                                     evidence_exact=bool(grade.get("evidence_exact")), score=row["score"],
                                     input_tokens=row["input_tokens"], output_tokens=row["output_tokens"],
-                                    messages_sha256=identity["messages_sha256"])
+                                    messages_sha256=identity["messages_sha256"],
+                                    format_sha256=identity.get("format_sha256", design.get("schema_sha256")))
     return {"design": design, "report": report, "articles": articles, "pairs": list(pairs.values())}
 
 
 def render(folder, output):
     data = build_data(folder)
     template = (ROOT / "frontend/paired-pilot.html").read_text(encoding="utf-8")
-    if template.count("__PAIR_DATA__") != 1:
+    loader = '<script src="/paired-loader.js"></script>'
+    if template.count("__PAIR_DATA__") != 1 or template.count(loader) != 1:
         raise ValueError("页面模板缺少唯一数据入口。")
     payload = json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
+    logic = (ROOT / "frontend/paired-view.js").read_text(encoding="utf-8")
+    template = template.replace("script-src 'self' 'unsafe-inline'; connect-src 'self'", "script-src 'unsafe-inline'")
+    template = template.replace(loader, "<script>\n" + logic + "\n</script>")
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(template.replace("__PAIR_DATA__", payload))
@@ -76,4 +86,4 @@ if __name__ == "__main__":
     except FileExistsError:
         parser.error("输出文件已存在，请使用新文件名。")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        parser.error("归档、模板或输出路径无效。请先运行 paired_pilot.py verify 核对实验材料。")
+        parser.error("归档、模板或输出路径无效。请先用相应协议的 verify 命令核对材料。")

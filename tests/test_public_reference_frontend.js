@@ -228,6 +228,11 @@ async function main() {
     diagnosis:{reference_answerable:true,declared_abstain:true,refusal_conflicts:['unit']}};
   api.archiveState.data = {archived_at:'2026-10-25',counts:{runs:1,models:1,attempts:1,response_errors:1},
     evidence_commit:'fixture',runs:{'run-fixture':'fixture.json'},cases:[conflict]};
+  state.routeId = '';
+  const studies = api.renderArchive();
+  assert.match(studies,/href="\/comparisons\?study=dev-pair-01"/);
+  assert.match(studies,/href="\/comparisons\?study=dev-id-02"/);
+  checks++;
   state.routeId = 'answerable-conflicts:attempt-fixture';
   const diagnosis = api.renderArchive();
   assert.match(diagnosis,/拒答字段冲突 · 1 条/);
