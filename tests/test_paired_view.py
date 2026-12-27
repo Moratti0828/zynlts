@@ -1,0 +1,104 @@
+"""No model calls. These temporary pilot records exercise the actual viewer and validator."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+
+from scripts import paired_pilot as pilot, render_paired_pilot as view
+
+
+class PairedViewTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        header, jobs = pilot.plan()
+        pilot.write(self.folder / "plan.json", {"design": header, "started": "2026-12-27T10:00:00+00:00",
+                                               "ollama": {"version": "test"},
+                                               "dependencies": {"tokenizers": "test", "jinja2": "test"},
+                                               "private_extra": "PRIVATE_METADATA"})
+        self.output = self.folder / "out" / "paired.html"
+        with (self.folder / "rows.jsonl").open("w", encoding="utf-8") as out:
+            for identity, article, q, _ in jobs:
+                # Both arms refuse except B on the first numeric task. A on the following
+                # choice task emits a malformed string that must only ever be displayed.
+                response = dict(answer="", unit="", evidence_ids=[], abstain=True, confidence=.75)
+                if q["id"] == "q01" and identity["arm"] == "B" and identity["article_id"] == pilot.ARTICLES[0]:
+                    response.update(answer=str(q["value"]), unit=q["unit"],
+                                    evidence_ids=q["evidence_sets"][0], abstain=False)
+                raw = json.dumps(response)
+                if q["id"] == "q02" and identity["arm"] == "A" and identity["article_id"] == pilot.ARTICLES[0]:
+                    raw = "</script><script>alert(1)</script>"
+                row = dict(identity, raw=raw, score=pilot.score(article, q, raw), input_tokens=100,
+                           planned_tokens=100, output_tokens=10, elapsed_s=.01,
+                           endpoint="ollama_generate_raw", finish="stop", prompt_sha256="a" * 64,
+                           private="PRIVATE_METADATA")
+                print(json.dumps(row), file=out)
+        pilot.verify(self.folder, finalize=True)
+
+    def test_verify_before_render_and_preserve_output(self):
+        view.render(self.folder, self.output)
+        with self.assertRaises(FileExistsError):
+            view.render(self.folder, self.output)
+        for file in ["report.json", "rows.jsonl"]:
+            path = self.folder / file
+            original = path.read_bytes()
+            path.write_bytes(original.replace(b'"correct": 0', b'"correct": 1', 1) if file.endswith("jsonl") else b'{}')
+            other = self.folder / "bad.html"
+            with self.assertRaises(ValueError):
+                view.render(self.folder, other)
+            self.assertFalse(other.exists())
+            path.write_bytes(original)
+
+    def test_offline_view_and_interactions(self):
+        html = view.render(self.folder, self.output).read_text(encoding="utf-8")
+        self.assertNotIn("PRIVATE_METADATA", html)
+        self.assertNotIn("innerHTML", html)
+        self.assertNotIn("<script>alert", html)
+        self.assertIn("default-src 'none'", html)
+        payload, script = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+        data = json.loads(payload)
+        self.assertEqual(len(data["articles"]), 4)
+        self.assertEqual(len(data["pairs"]), 32)
+        pair = data["pairs"][0]
+        self.assertNotEqual(pair["A"]["task"], pair["B"]["task"])
+        self.assertTrue(pair["B"]["evidence_exact"])
+        # The list, actions, filters, zero state and text-only payload use shipped JS.
+        harness = """
+const assert = require('node:assert/strict');
+const nodes = new Map();
+function element(tag) {
+  return {tag,style:{},children:[],value:'',append(...children){this.children.push(...children)},
+          replaceChildren(...children){this.children = children},setAttribute(key,v){this[key]=v}};
+}
+const document = {createElement:element,getElementById(id){
+  if (!nodes.has(id)) nodes.set(id,element(id));
+  return nodes.get(id);
+}};
+document.getElementById('payload').textContent = """ + json.dumps(payload) + ";\n"
+        harness += script + """
+assert.equal(state.list.length,32);
+assert.equal(outcome(state.list[0]),'B_only');
+assert.equal($('arms').children.length,2);
+assert.equal($('prev').disabled,true);
+assert.equal($('text').children.some(p=>p.className==='para ref'),true);
+$('next').onclick();assert.equal(state.i,1);
+$('prev').onclick();assert.equal(state.i,0);
+$('jump').value='31';$('jump').onchange();assert.equal($('next').disabled,true);
+buttons.A_only.onclick();assert.equal($('empty').hidden,false);
+buttons.B_only.onclick();assert.equal(state.list.length,1);
+$('lang').value='en';$('lang').onchange();assert.equal($('pair').hidden,true);
+$('reset').onclick();assert.equal(state.list.length,32);
+$('scope').value='issue';$('scope').onchange();
+assert.equal(state.list.length,1);
+assert.equal($('arms').children[0].children[3].children[1].textContent,'</script><script>alert(1)</script>');
+$('scope').value='unchanged';$('scope').onchange();
+assert.ok(state.list.length>0 && state.list.every(p=>!changed(p)));
+$('reset').onclick();$('kind').value='unanswerable';$('kind').onchange();
+assert.equal(state.list.length,8);
+assert.match($('reference').textContent,/应拒答/);
+assert.equal($('passage').open,false);
+"""
+        subprocess.run(["node"], input=harness, text=True, check=True, timeout=10)

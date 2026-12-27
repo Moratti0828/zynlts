@@ -3,8 +3,11 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 from pathlib import Path
+import re
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -111,18 +114,33 @@ def verify(folder, finalize=False):
     record = read(folder / "plan.json")
     if runner.digest(record["design"]) != runner.digest(header):
         raise ValueError("Different protocol, banks or model")
+    stamp = record.get("started")
+    if not isinstance(stamp, str) or dt.datetime.fromisoformat(stamp).tzinfo is None:
+        raise ValueError("Start time must include timezone")
+    for group, key in [("ollama", "version"), ("dependencies", "tokenizers"), ("dependencies", "jinja2")]:
+        obj = record.get(group)
+        if not isinstance(obj, dict) or not isinstance(obj.get(key), str) or not obj[key].strip():
+            raise ValueError("Missing execution environment")
     rows = [json.loads(line, object_pairs_hook=scorer.unique_fields)
             for line in (folder / "rows.jsonl").read_bytes().splitlines()]
     if len(rows) != len(jobs):
         raise ValueError("Incomplete paired results")
+    rendered = {}
     for row, (identity, article, q, _) in zip(rows, jobs):
-        if any(row[k] != v for k, v in identity.items()):
+        if not isinstance(row, dict) or any(row.get(k) != v for k, v in identity.items()):
             raise ValueError("Unexpected item, task or arm order")
-        if not (type(row["input_tokens"]) is int and 0 < row["input_tokens"] == row["planned_tokens"]
+        if not (isinstance(row.get("prompt_sha256"), str) and re.fullmatch("[0-9a-f]{64}", row["prompt_sha256"])
+                and row.get("finish") in ("stop", "length") and isinstance(row.get("raw"), str)
+                and type(row.get("planned_tokens")) is int and type(row.get("input_tokens")) is int
+                and 0 < row["input_tokens"] == row["planned_tokens"]
                 and row["input_tokens"] + CONFIG["max_tokens"] + 512 <= CONFIG["num_ctx"]
-                and type(row["output_tokens"]) is int and 0 < row["output_tokens"] <= CONFIG["max_tokens"]
-                and row["elapsed_s"] > 0 and row["endpoint"] == "ollama_generate_raw"):
+                and type(row.get("output_tokens")) is int and 0 < row["output_tokens"] <= CONFIG["max_tokens"]
+                and type(row.get("elapsed_s")) in (int, float) and math.isfinite(row["elapsed_s"])
+                and row["elapsed_s"] > 0 and row.get("endpoint") == "ollama_generate_raw"):
             raise ValueError("Input or runtime metadata mismatch")
+        template = (row["prompt_sha256"], row["planned_tokens"])
+        if rendered.setdefault(row["messages_sha256"], template) != template:
+            raise ValueError("Identical messages have inconsistent template or token counts")
         if runner.digest(score(article, q, row["raw"])) != runner.digest(row["score"]):
             raise ValueError("Scoring discrepancy")
     report = dict(summarize(rows), plan_sha256=sha(folder / "plan.json"), rows_sha256=sha(folder / "rows.jsonl"))
@@ -135,6 +153,10 @@ def verify(folder, finalize=False):
         write(folder / "complete.json", marker)
     if marker != read(folder / "complete.json"):
         raise ValueError("Completion marker mismatch")
+    if folder.resolve() == ARCHIVE.resolve():
+        manifest()
+        if runner.digest(read(folder / "native-check.json")) != runner.digest(native_receipt(folder, report)):
+            raise ValueError("Native verification receipt mismatch")
     return report
 
 
@@ -155,13 +177,66 @@ class Loopback:
             raise ValueError("Model digest mismatch")
 
 
+def frozen_model(tokenizer):
+    return dict(provider="ollama", model=MODEL, runtime_template_kind="raw_rendered_prompt",
+                tokenizer_spec=dict(repo_id="Qwen/Qwen2.5-1.5B-Instruct", revision="989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+                                    manifest_sha256=TOKENIZER, artifact_dir=str(tokenizer.resolve())))
+
+
+ARCHIVE = ROOT / "evidence/dev-pair-01"
+
+
+def manifest():
+    path = ARCHIVE / "tokenizer-manifest.json"
+    if sha(path) != TOKENIZER:
+        raise ValueError("Changed tokenizer manifest")
+    return path
+
+
+def restore_tokenizer(source, dest):
+    """Use pinned bytes, retaining a fresh download's own receipt in its original directory."""
+    path = manifest()
+    files = read(path)["files"]
+    if dest.exists() or dest.is_symlink():
+        raise FileExistsError("Use a new destination for the tokenizer")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as stage:
+        for name in ("tokenizer.json", "tokenizer_config.json"):
+            data = (source / name).read_bytes()
+            if len(data) != files[name]["bytes"] or hashlib.sha256(data).hexdigest() != files[name]["sha256"]:
+                raise ValueError(f"Different tokenizer bytes in {name}")
+            (Path(stage) / name).write_bytes(data)
+        (Path(stage) / "manifest.json").write_bytes(path.read_bytes())
+        if dest.exists() or dest.is_symlink():
+            raise FileExistsError("Destination changed during verification")
+        Path(stage).rename(dest)
+    return {"status": "RESTORED", "manifest_sha256": TOKENIZER, "model_calls": 0}
+
+
+def native_receipt(folder, report):
+    return {"status": "PASS", "templates_verified": report["calls"], "tokenizer_sha256": TOKENIZER,
+            "report_sha256": sha(folder / "report.json"), "rows_sha256": report["rows_sha256"], "model_calls": 0}
+
+
+def verify_native(folder, tokenizer):
+    """Re-render the exact template on a host with the frozen tokenizer, never run inference."""
+    report = verify(folder)
+    model = frozen_model(tokenizer)
+    rows = (folder / "rows.jsonl").read_bytes().splitlines()
+    for row, (_, _, _, prompt) in zip(rows, plan()[1], strict=True):
+        budget = runner.budget(model, prompt, CONFIG)
+        saved = json.loads(row)
+        if (not budget["exact"] or budget["prompt_sha256"] != saved["prompt_sha256"]
+                or budget["input_tokens"] != saved["input_tokens"]):
+            raise ValueError("Native template or input token mismatch")
+    return native_receipt(folder, report)
+
+
 def run(args):
     folder = args.output
     header, jobs = plan()
     api = Loopback(args.port)
-    model = dict(provider="ollama", base_url=api.url, model=MODEL, runtime_template_kind="raw_rendered_prompt",
-                 tokenizer_spec=dict(repo_id="Qwen/Qwen2.5-1.5B-Instruct", revision="989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
-                                     manifest_sha256=TOKENIZER, artifact_dir=str(args.tokenizer.resolve())))
+    model = {**frozen_model(args.tokenizer), "base_url": api.url}
     api.check_identity()
     budgets = [runner.budget(model, prompt, CONFIG) for _, _, _, prompt in jobs]
     folder.mkdir(parents=True, exist_ok=False)
@@ -188,9 +263,19 @@ if __name__ == "__main__":
     sub = parser.add_subparsers(dest="action", required=True)
     check = sub.add_parser("verify")
     check.add_argument("folder", type=Path)
+    check.add_argument("--tokenizer", type=Path, help="Also check all native templates against this frozen tokenizer")
+    restore = sub.add_parser("restore-tokenizer", help="Assemble a pinned copy from two existing local files")
+    restore.add_argument("--source", type=Path, required=True)
+    restore.add_argument("--dest", type=Path, required=True)
     launch = sub.add_parser("run")
     launch.add_argument("--tokenizer", required=True, type=Path)
     launch.add_argument("--port", type=int, required=True)
     launch.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    print(json.dumps(verify(args.folder) if args.action == "verify" else run(args), ensure_ascii=False))
+    if args.action == "verify":
+        result = verify_native(args.folder, args.tokenizer) if args.tokenizer else verify(args.folder)
+    elif args.action == "restore-tokenizer":
+        result = restore_tokenizer(args.source, args.dest)
+    else:
+        result = run(args)
+    print(json.dumps(result, ensure_ascii=False))
