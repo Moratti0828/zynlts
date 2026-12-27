@@ -1,0 +1,20 @@
+{"blob": "22b8a76da7b2b7c78496be0d0dc4bfc9c12983e3", "case": "source", "module": "__init__"}
+{"blob": "c4145da19e168f8514b09bb955cc28321ce011a5", "case": "source", "module": "benchmark_v2"}
+{"blob": "4d5df38b604290c738a1fd7b97e976581bbfe95a", "case": "source", "module": "experiment_v2"}
+{"blob": "588e5fdff4362bd39b00b490790c31f2128f4432", "case": "source", "module": "token_budget"}
+{"case": "R1", "queued": false, "rejected": "\u663e\u5f0f\u9009\u9898\u547d\u4e2d 3 \u9053\uff0c\u8d85\u8fc7\u4e0a\u9650 2 \u9053\u3002\u8bf7\u51cf\u5c11\u6240\u9009\u9898\u76ee\u6216\u63d0\u9ad8\u4e0a\u9650\u3002", "saved": false}
+{"case": "R1", "queued": false, "rejected": "\u663e\u5f0f\u9009\u9898\u547d\u4e2d 3 \u9053\uff0c\u8d85\u8fc7\u4e0a\u9650 2 \u9053\u3002\u8bf7\u51cf\u5c11\u6240\u9009\u9898\u76ee\u6216\u63d0\u9ad8\u4e0a\u9650\u3002", "saved": false}
+{"case": "R1", "plan": [["A", "q1"], ["A", "q2"]], "recorded": ["q1", "q2"], "selected": ["q1", "q2"]}
+{"case": "Q4-single", "plan": [["A", "q1"]], "recorded": ["q1"], "selected": ["q1"]}
+{"case": "Q4-both", "plan": [["A", "q1"], ["B", "q1"]], "recorded": ["q1"], "selected": ["q1"]}
+{"case": "Q4-reversed", "queued": false, "rejected": "\u663e\u5f0f\u9009\u9898\u547d\u4e2d 2 \u9053\uff0c\u8d85\u8fc7\u4e0a\u9650 1 \u9053\u3002\u8bf7\u51cf\u5c11\u6240\u9009\u9898\u76ee\u6216\u63d0\u9ad8\u4e0a\u9650\u3002", "saved": false}
+{"case": "Q4-forward", "queued": false, "rejected": "\u663e\u5f0f\u9009\u9898\u547d\u4e2d 2 \u9053\uff0c\u8d85\u8fc7\u4e0a\u9650 1 \u9053\u3002\u8bf7\u51cf\u5c11\u6240\u9009\u9898\u76ee\u6216\u63d0\u9ad8\u4e0a\u9650\u3002", "saved": false}
+{"case": "Q5", "f1": 0.6666666666666666, "lengths": [1, 4], "precision": 0.5, "recall": 1.0}
+{"case": "Q5", "f1": 0.6666666666666666, "lengths": [4, 1], "precision": 1.0, "recall": 0.5}
+{"case": "Q6-valid", "em": 1.0, "errors": 0, "n": 1, "parsed": true, "planned": 1}
+{"case": "Q6-missing-confidence", "em": 1.0, "errors": 0, "n": 0, "parsed": false, "planned": 1}
+{"case": "Q6-extra", "em": 1.0, "errors": 0, "n": 1, "parsed": false, "planned": 1}
+{"case": "Q6-invalid-confidence", "em": 0.0, "errors": 1, "n": 0, "parsed": false, "planned": 1}
+{"case": "Q4-mixed", "plan": [["A", "q1"], ["A", "q2"], ["B", "q1"], ["B", "q2"]], "recorded": ["q1", "q2"], "selected": ["q1", "q2"]}
+{"case": "Q5-control", "f1": 1.0, "lengths": [1, 4], "precision": 1.0, "recall": 1.0}
+{"case": "Q5-control", "f1": 1.0, "lengths": [4, 1], "precision": 1.0, "recall": 1.0}

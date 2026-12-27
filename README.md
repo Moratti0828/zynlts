@@ -20,7 +20,11 @@ sh start.sh
 
 打开 <http://127.0.0.1:8787/#demo>。`start.sh` 优先使用虚拟环境，也可用 `READING_BENCH_PYTHON` 指定解释器。基础页面/服务不需要额外Python库，精确输入预算和完整验证使用上述依赖。
 
-**无 GPU 查看历史错例**　启动本地服务后，打开 [历史错例诊断](http://127.0.0.1:8787/#archive)。点击「响应错误」并选择分类，即可逐条查看 2026-10-25 归档的原题、参考答案、模型原文、计分依据和原始运行文件位置。页面从仓库读取记录，模型调用为 0。
+**无 GPU 查看历史错例**　打开[历史错例诊断](http://127.0.0.1:8787/#archive:errors)。218 条响应错误中有 206 条带有相互冲突的拒答字段。按题库标注，其中 74 条原文可答，132 条原文不可答。点击分类可逐条核对原始回答、冲突字段和归档得分，查看过程使用本地归档。
+
+**精确选择评测题**　在[新版实验](http://127.0.0.1:8787/#v2experiment)勾选文章，启用「指定文章中的具体题目」，选好后展开「核对逐题清单」。相同题号可以出现在不同文章中。执行顺序按所选文章顺序、篇内原始题序确定。自动选题按上限取前几题；显式选题超限时会提示匹配数和上限。
+
+API 可向 `POST /api/v2/runs/preview` 提交 `bank_id` 和 `question_pairs`（每项含 `article_id`、`question_id`）。预览只读取题库。创建时将预览的 `selection_sha256` 作为 `expected_selection_sha256` 连同原选题参数提交给 `POST /api/v2/runs`，即可校验两次清单一致。已有 `question_ids` 会匹配所选文章中的同名题。批量脚本可重复传入 `--question-pair 文章ID 题号`；`--prepare-only` 会保存计划供核对。新运行的 JSON 导出在 `selection` 中保存有序题对与摘要，已有运行续跑使用各自冻结的计划。
 
 Windows：
 
@@ -47,7 +51,11 @@ EXP-001比较保留的原F1实现与预测Counter复用实现，固定合成输�
 
 ## 评分项补强（2026-11-17第二轮）
 
-新增[评分导航](docs/course/score-improvement.md)、[受限评价工作流](review/evaluator/README.md)、[变更与修复记录](review/change-002.md)及[8分钟答辩练习](docs/defense/walkthrough.md)。K1—K6公开样例及额外边界检查、4类内存故障检出/恢复、续跑/版本拒绝/重复请求演练都有原始记录；首次漏检也保留。本轮自组验证不能代替同伴交叉审查和个人现场考试。最新[完整验证](evidence/rubric-20261117/verification/verification.json)：105项Python测试、21项前端检查、103个历史文件核验及故障演练均通过。
+新增[评分导航](docs/course/score-improvement.md)、[受限评价工作流](review/evaluator/README.md)、[变更与修复记录](review/change-002.md)及[8分钟答辩练习](docs/defense/walkthrough.md)。K1—K6公开样例及额外边界检查、4类内存故障检出/恢复、续跑/版本拒绝/重复请求演练都有原始记录；首次漏检也保留。本轮自组验证不能代替同伴交叉审查和个人现场考试。[11 月 17 日验证](evidence/rubric-20261117/verification/verification.json)：105项Python测试、21项前端检查、103个历史文件核验及故障演练均通过。
+
+12 月 6 日选题与错例诊断验收通过 114 项 Python 测试、23 项前端检查及 103 个历史文件的完整性核验。验证使用临时数据库和模拟模型。[完整验收记录](evidence/selection-diagnostics-20261206/verification.json)
+
+12 月 23 日更新了[证据并列规则与作答校验](review/round-2/README.md)。v2.2 的模型运行与外部评分共用五字段校验。旧档案按原版本只读复算。已核对 23 次运行共 1,862 条记录，原有逐题指标均未变化。[离线验收记录](evidence/peer-round2-20261223-retest/verification.json)覆盖 120 项 Python 测试、23 项前端检查和 103 个历史文件。
 
 ## 课程交付入口
 

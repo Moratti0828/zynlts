@@ -1,0 +1,10 @@
+{"case": "Q4-diagonal", "order": ["A", "B"], "plan": [["A", "q1"], ["B", "q2"]], "recorded": [{"article_id": "A", "question_id": "q1"}, {"article_id": "B", "question_id": "q2"}], "requested": [{"article_id": "A", "question_id": "q1"}, {"article_id": "B", "question_id": "q2"}]}
+{"case": "Q4-diagonal", "order": ["B", "A"], "plan": [["B", "q2"], ["A", "q1"]], "recorded": [{"article_id": "A", "question_id": "q1"}, {"article_id": "B", "question_id": "q2"}], "requested": [{"article_id": "A", "question_id": "q1"}, {"article_id": "B", "question_id": "q2"}]}
+{"case": "Q5-nonnested", "f1": 0.5, "lengths": [1, 5], "precision": 0.3333333333333333, "recall": 1.0}
+{"case": "Q5-nonnested", "f1": 0.5, "lengths": [5, 1], "precision": 0.3333333333333333, "recall": 1.0}
+{"brier_n": 1, "case": "Q6-CLI", "em": 1.0, "errors": 0, "planned": 1, "variant": "ok"}
+{"brier_n": 0, "case": "Q6-CLI", "em": 0.0, "errors": 1, "planned": 1, "variant": "missing"}
+{"brier_n": 0, "case": "Q6-CLI", "em": 0.0, "errors": 1, "planned": 1, "variant": "extra"}
+{"brier_n": 0, "case": "Q6-CLI", "em": 0.0, "errors": 1, "planned": 1, "variant": "error_forwarded"}
+{"alternatives": 28, "case": "Q5-bank", "different_lengths": 2, "questions": 320}
+{"case": "Q5-archive", "multi_chain_rows": 81, "ordering_changes": 0, "original_differs": 0, "rows": 1862, "runs": 23, "unequal_length_rows": 4, "with_context": 1526}
