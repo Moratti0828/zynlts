@@ -22,7 +22,7 @@ def validate(sheet):
     """Reject extra fields, typed answers and malformed nested objects before embedding."""
     require(isinstance(sheet, dict) and set(sheet) == {
         "version", "batch", "slot", "reviewer_id", "independent_human", "reviewed_at", "articles"})
-    require(sheet["version"] == hr.VERSION and sheet["slot"] in ("A", "B")
+    require(sheet["version"] in (hr.VERSION, hr.LEGACY_VERSION) and sheet["slot"] in ("A", "B")
             and sheet["reviewer_id"] == sheet["reviewed_at"] == "" and sheet["independent_human"] is False
             and re.fullmatch("[0-9a-f]{64}", sheet["batch"]) and isinstance(sheet["articles"], list)
             and sheet["articles"])

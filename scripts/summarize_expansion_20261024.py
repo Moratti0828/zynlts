@@ -93,8 +93,8 @@ def inventory(matrix_root: Path, expected_stages: list[str] | None = None) -> di
         if first_manifest:
             if archived.get("grader_version") == scorer.LEGACY_VERSION:
                 versions["grader_version"] = scorer.LEGACY_VERSION
-            if archived.get("prompt_version") == runner.LEGACY_PROMPT_VERSION:
-                versions["prompt_version"] = runner.LEGACY_PROMPT_VERSION
+            if archived.get("prompt_version") in (runner.LEGACY_PROMPT_VERSION, runner.CITATION_PROMPT_VERSION):
+                versions["prompt_version"] = archived["prompt_version"]
         first_manifest = False
         if archived != versions:
             raise IntegrityError("Mismatched or unsupported expansion runner/prompt/grader versions")

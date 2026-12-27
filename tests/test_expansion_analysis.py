@@ -76,19 +76,25 @@ class ExpansionAnalysisTests(unittest.TestCase):
             expansion.inventory(self.root)
 
     def test_legacy_prompt_is_read_only_and_never_pooled_with_the_current_prompt(self):
+        self.check_archived_prompt(runner.LEGACY_PROMPT_VERSION)
+
+    def test_citation_prompt_is_read_only_and_never_pooled_with_the_current_prompt(self):
+        self.check_archived_prompt(runner.CITATION_PROMPT_VERSION)
+
+    def check_archived_prompt(self, prior):
         path, manifest = self.make_matrix("archived")
         for key in ("versions", "expected_versions"):
-            manifest[key]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
+            manifest[key]["prompt_version"] = prior
 
         def old_prompt(run):
-            run["config"]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
-            run["selection"]["versions"]["prompt_version"] = runner.LEGACY_PROMPT_VERSION
+            run["config"]["prompt_version"] = prior
+            run["selection"]["versions"]["prompt_version"] = prior
             manifest["jobs"][0]["actual_config"] = run["config"]
 
         self.rewrite_run(path, manifest, old_prompt)
         audited = expansion.inventory(self.root)
         self.assertTrue(audited["complete"])
-        self.assertEqual(audited["versions"]["prompt_version"], runner.LEGACY_PROMPT_VERSION)
+        self.assertEqual(audited["versions"]["prompt_version"], prior)
         self.make_matrix("new")
         with self.assertRaisesRegex(expansion.IntegrityError, "prompt"):
             expansion.inventory(self.root)

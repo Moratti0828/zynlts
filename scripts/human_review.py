@@ -14,9 +14,11 @@ if __name__ == "__main__":
 from backend import benchmark_v2 as scorer
 from backend.experiment_v2 import digest
 from backend.question_selection import select_articles
+from backend.question_text import public_prompt
 
 
-VERSION = "reading-blind-review-v1"
+VERSION = "reading-blind-review-v2"
+LEGACY_VERSION = "reading-blind-review-v1"
 EMPTY = {"dimension": "", "answer": "", "unit": "", "evidence_ids": [], "verdict": "", "reason": ""}
 
 
@@ -32,7 +34,10 @@ def save(path, value):
 
 def worksheet(plan, articles, slot):
     # Use opaque, independently ordered item IDs so q07/q08 do not signal a refusal.
-    sheet = {"version": VERSION, "batch": digest(plan), "slot": slot, "reviewer_id": "",
+    version = plan.get("version", VERSION)
+    if version not in (VERSION, LEGACY_VERSION):
+        raise ValueError("审题版本无效")
+    sheet = {"version": version, "batch": digest(plan), "slot": slot, "reviewer_id": "",
              "independent_human": False, "reviewed_at": "", "articles": []}
     lookup = {}
     for article in articles:
@@ -45,7 +50,8 @@ def worksheet(plan, articles, slot):
             options = q.get("options", {})
             if not isinstance(options, dict) or any(not isinstance(x, str) for x in options.values()):
                 raise ValueError("选项必须是纯文本")
-            items.append({"item": key, "prompt": q["prompt"], "options": options,
+            prompt = q["prompt"] if version == LEGACY_VERSION else public_prompt(q["prompt"])
+            items.append({"item": key, "prompt": prompt, "options": options,
                           "review": {**EMPTY, "evidence_ids": []}})
         sheet["articles"].append({"language": article["language"], "paragraphs": paragraphs,
                                   "items": sorted(items, key=lambda item: item["item"])})
@@ -97,7 +103,7 @@ def check_item(review, question, ids):
 def check(bank, directory):
     scorer.validate_bank(bank, allow_draft=True)
     plan = read(directory / "private-plan.json")
-    if plan["version"] != VERSION or plan["bank_sha256"] != digest(bank):
+    if plan["version"] not in (VERSION, LEGACY_VERSION) or plan["bank_sha256"] != digest(bank):
         raise ValueError("审题版本或题库已变更")
     articles = select_articles(bank, {"article_ids": plan["article_ids"]})
     queue, reviewers, hashes = {}, set(), {}

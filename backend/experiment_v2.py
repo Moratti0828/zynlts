@@ -17,11 +17,13 @@ import uuid
 
 from . import benchmark_v2 as scorer
 from .question_selection import SELECTION_VERSION, select_articles
+from .question_text import public_task
 from .token_budget import prepare_budget
 
 PROTOCOL = "reading-experiment-v2"
 RUNNER_VERSION = "reading-runner-v2.2-context-reference-20261024"
-PROMPT_VERSION = "reading-prompt-v2.1.1-citation-refusal-20261227"
+PROMPT_VERSION = "reading-prompt-v2.2-neutral-20261227"
+CITATION_PROMPT_VERSION = "reading-prompt-v2.1.1-citation-refusal-20261227"
 LEGACY_PROMPT_VERSION = "reading-prompt-v2.0-paragraph-20261013"
 SCHEMA = {"type": "object", "properties": {
     "answer": {"type": "string"}, "unit": {"type": "string"},
@@ -115,9 +117,7 @@ def messages(article, question, mode):
     passage = "\n\n".join("[" + p["id"] + "]\n" + p["text"] for p in article["paragraphs"]) if mode == "with_context" else "[No passage provided]"
     # Deliberate allowlist: kind, gold, evidence sets, operation and review data
     # never enter the prompt. Unit comes from the question itself, not the gold.
-    task = question["prompt"]
-    if question.get("options"):
-        task += "\n" + "\n".join(k + ". " + v for k, v in question["options"].items())
+    task = public_task(question)
     return [{"role": "system", "content": system},
             {"role": "user", "content": "<article>\n" + passage + "\n</article>\n<question>\n" + task + "\n</question>"}]
 
@@ -250,7 +250,7 @@ def create_run(body, bridge):
                 plan.append({"model_id": m["id"], "article_id": a["id"], "question_id": q["id"],
                     "budget": {k: v for k, v in preflight.items() if k != "rendered_prompt"}})
     run = {"id": "run-" + uuid.uuid4().hex[:12], "protocol": PROTOCOL, "status": "queued",
-        "created_at": bridge.now(), "config": config, "formal": not allow_draft,
+        "created_at": bridge.now(), "config": config, "formal_requested": not allow_draft,
         "progress": {"done": 0, "total": len(plan)}, "summary": [], "results": [], "plan": plan, "attempts": [],
         "snapshots": {"models": models, "bank": bank, "bank_sha256": digest(bank),
                       "source_bank_sha256": selection["source_bank_sha256"], "output_schema": SCHEMA},
@@ -324,8 +324,10 @@ def refresh(run, repetitions):
         allow_draft=run["config"]["allow_draft"], bootstrap_repetitions=repetitions, seed=42)
     if run["config"]["mode"] == "no_context":
         evaluation = _no_evidence_view(evaluation)
+        evaluation["formal"] = False
         evaluation["diagnostic_note"] = "无文章先验知识对照：只分析答案，不评分文本证据，不等于训练污染检测。"
     evaluation["execution_complete"] = len(run["results"]) == len(run["plan"])
+    run["formal"] = evaluation["formal"]
     run["evaluation"] = evaluation
     run["summary"] = [{"model_id": m["id"], "model_name": m["name"],
         "questions": sum(p["model_id"] == m["id"] for p in run["plan"]),
@@ -345,6 +347,8 @@ def resume_run(identity, bridge):
             raise ValueError("评分或提示词版本已变化；请新建实验，保留旧版本结果")
         if digest(run["snapshots"]["bank"]) != run["snapshots"]["bank_sha256"]:
             raise ValueError("冻结题库快照已变化，拒绝续跑")
+        if not run["config"]["allow_draft"]:
+            scorer.validate_bank(run["snapshots"]["bank"])
         if len([r for r in bridge.all_objects("run") if r["status"] in {"queued", "running"}]) >= 3:
             raise ValueError("已有三个活动实验")
         run.update(status="queued", cancel_requested=False, error=None)
@@ -374,6 +378,8 @@ def execute_run(identity, bridge):
                 raise ValueError("运行版本已变化，拒绝混合评分")
             if digest(run["snapshots"]["bank"]) != run["snapshots"]["bank_sha256"]:
                 raise ValueError("题库快照已变化")
+            if not run["config"]["allow_draft"]:
+                scorer.validate_bank(run["snapshots"]["bank"])
             run.update(status="running", started_at=run.get("started_at", bridge.now()))
             bridge.put("run", identity, run)
         models = {m["id"]: m for m in run["snapshots"]["models"]}
