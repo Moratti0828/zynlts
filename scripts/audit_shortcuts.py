@@ -32,7 +32,7 @@ def length_ranks(articles):
     for a in articles:
         for q in a["questions"]:
             if q["kind"] == "choice" and len(q["options"]) == 4:
-                order = sorted(q["options"], key=lambda k: -len(q["options"][k]))
+                order = sorted(audit.public_options(q), key=lambda k: -len(q["options"][k]))
                 counts[a["language"]][order.index(q["correct_option"])] += 1
     return counts
 

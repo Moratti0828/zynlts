@@ -1,5 +1,7 @@
 """Resolve v2 runs in article selection order, then source question order."""
 
+from .question_text import ordered_question
+
 SELECTION_VERSION = "reading-selection-v2"
 
 
@@ -43,7 +45,7 @@ def select_articles(bank, request):
         for question in article["questions"]:
             key = (article["id"], question["id"])
             if (pairs is None or key in pairs) and (ids is None or key[1] in ids):
-                questions.append(question)
+                questions.append(ordered_question(question))
                 matched.add(key)
         if questions:
             selected.append({**article, "questions": questions})

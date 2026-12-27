@@ -54,9 +54,19 @@ def public_prompt(prompt: str) -> str:
     return _SHORT.sub("", _REFUSAL.sub("", prompt))
 
 
+def public_options(question: dict) -> dict:
+    """JSON object order is not covered by the bank hash. Render a single label order."""
+    return dict(sorted((question.get("options") or {}).items()))
+
+
+def ordered_question(question):
+    """Preserve the original stem for the operator and use the model's display order."""
+    return {**question, "options": public_options(question)} if question.get("options") else question
+
+
 def public_task(question: dict) -> str:
-    """Join display text and option labels in the bank's original order."""
+    """Use the same visible text and label order as the new blind forms."""
     task = public_prompt(question["prompt"])
     if question.get("options"):
-        task += "\n" + "\n".join(k + ". " + v for k, v in question["options"].items())
+        task += "\n" + "\n".join(k + ". " + v for k, v in public_options(question).items())
     return task

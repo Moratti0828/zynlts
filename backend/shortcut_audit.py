@@ -2,7 +2,7 @@
 from collections import Counter
 import re
 
-from .question_text import public_task
+from .question_text import public_options, public_task
 
 
 RULES = {
@@ -35,7 +35,7 @@ def _measure(records, render, example_limit):
 
             if q["kind"] != "choice":
                 continue
-            options = q["options"]
+            options = public_options(q) if render is public_task else q["options"]
             if len(options) != 4:
                 choice["other_arities_excluded"] += 1
                 continue

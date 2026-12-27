@@ -18,7 +18,7 @@ import uuid
 from . import benchmark_v2 as scorer
 from . import development_variant
 from .question_selection import SELECTION_VERSION, select_articles
-from .question_text import public_prompt, public_task
+from .question_text import ordered_question, public_prompt, public_task
 from .token_budget import prepare_budget
 
 PROTOCOL = "reading-experiment-v2"
@@ -65,7 +65,8 @@ def bank_info(identity, bank):
     languages = {lang: {"articles": sum(a["language"] == lang for a in bank["articles"]),
                        "questions": sum(len(a["questions"]) for a in bank["articles"] if a["language"] == lang)}
                  for lang in ("zh", "en")}
-    articles = [{**a, "question_count": len(a["questions"])} for a in bank["articles"]]
+    articles = [{**a, "question_count": len(a["questions"]),
+                 "questions": [ordered_question(q) for q in a["questions"]]} for a in bank["articles"]]
     return {**bank, "id": identity, "articles": articles, "bank_sha256": digest(bank),
             "formal_eligible": eligible, "formal_ineligible_reason": reason,
             "counts": {"articles": len(articles), "questions": sum(len(a["questions"]) for a in articles),

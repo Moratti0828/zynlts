@@ -14,7 +14,7 @@ if __name__ == "__main__":
 from backend import benchmark_v2 as scorer
 from backend.experiment_v2 import digest
 from backend.question_selection import select_articles
-from backend.question_text import public_prompt
+from backend.question_text import public_options, public_prompt
 
 
 VERSION = "reading-blind-review-v2"
@@ -50,6 +50,8 @@ def worksheet(plan, articles, slot):
             options = q.get("options", {})
             if not isinstance(options, dict) or any(not isinstance(x, str) for x in options.values()):
                 raise ValueError("选项必须是纯文本")
+            if version == VERSION:
+                options = public_options(q)
             prompt = q["prompt"] if version == LEGACY_VERSION else public_prompt(q["prompt"])
             items.append({"item": key, "prompt": prompt, "options": options,
                           "review": {**EMPTY, "evidence_ids": []}})

@@ -45,6 +45,18 @@ class QuestionTextTest(unittest.TestCase):
         self.assertLessEqual(correct, 240)
         self.assertEqual(runner.digest(items), original)
 
+    def test_reordered_option_objects_cannot_change_display_for_the_same_digest(self):
+        article = articles("dev-collection40-20261025.json")[0]
+        q = next(q for q in article["questions"] if q["kind"] == "choice")
+        flipped = dict(q, options=dict(reversed(list(q["options"].items()))))
+        self.assertEqual(runner.digest(q), runner.digest(flipped))
+        self.assertEqual(public_task(q), public_task(flipped))
+        for mode in ("with_context", "no_context"):
+            self.assertEqual(runner.messages(article, q, mode), runner.messages(article, flipped, mode))
+        sheet, _ = hr.worksheet({"version": hr.VERSION, "nonce": "test"},
+                                [dict(article, questions=[flipped])], "A")
+        self.assertEqual(list(sheet["articles"][0]["items"][0]["options"]), sorted(q["options"]))
+
     def test_external_reference_questions_are_unchanged(self):
         for name in ("reference-cmrc2018-20261025.json", "reference-squad2-20261025.json"):
             for article in articles(name):
@@ -66,7 +78,7 @@ class QuestionTextTest(unittest.TestCase):
                 "options": {"B": "beta", "A": "alpha"}}
         for kind in ("short", "unanswerable", "numeric"):
             self.assertEqual(public_task(dict(task, kind=kind, unit="SECRET", answers=["PRIVATE"])),
-                             "Which?\nB. beta\nA. alpha")
+                             "Which?\nA. alpha\nB. beta")
 
     def test_previous_worksheets_can_still_be_validated_without_mixing_batches(self):
         items = articles("dev-collection40-20261025.json")[:1]

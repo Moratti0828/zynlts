@@ -51,7 +51,7 @@ class ShortcutTests(unittest.TestCase):
 
     def test_equal_length_uses_display_order_and_non_four_arity_is_counted(self):
         q = dict(prompt="Pick one", kind="choice",
-                 options={"B": "yy", "A": "zz", "C": "b", "D": "a"}, correct_option="B")
+                 options={"B": "yy", "A": "zz", "C": "b", "D": "a"}, correct_option="A")
         other = {**q, "options": {"A": "a", "B": "b"}}
         result = measure([article("en", [q, other])])["all"]["four_choice"]
         self.assertEqual(result["total"], 1)
