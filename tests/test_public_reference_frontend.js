@@ -51,7 +51,7 @@ const source = fs.readFileSync(path.join(root, 'frontend/app.js'), 'utf8');
 const bootstrap = '  readRoute(); loadData();';
 assert.equal(source.split(bootstrap).length,2,'Expected one app bootstrap');
 vm.runInNewContext(source.replace(bootstrap,
-  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive};'), sandbox);
+  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive};'), sandbox);
 const api = sandbox.__offline, state = api.state;
 
 async function main() {
@@ -135,9 +135,20 @@ async function main() {
   const other = {...article,id:'another-article'};
   state.bank.articles.push(other);
   change({dataset:{v2Article:other.id},checked:true});
+  const mainHTML = element('#main').innerHTML;
   change({id:'v2-picker-article',value:other.id});
   change({dataset:{v2Question:JSON.stringify([other.id,question.id])},checked:true});
   assert.match(api.renderV2Experiment(),/another-article \/ /);
+  assert.match(element('#v2-choices').innerHTML,/another-article/);
+  assert.match(element('#v2-picked-count').textContent,/已选 1 篇，共 1 题/);
+  assert.match(api.renderV2Experiment(),/value="another-article" selected>已选 1\//);
+  change({id:'v2-picker-article',value:article.id});
+  assert.doesNotMatch(element('#v2-choices').innerHTML,/another-article/);
+  assert.equal(element('#main').innerHTML,mainHTML,'Picker changes must not replace the focused select or the whole page');
+  change({id:'v2-exact',checked:false});
+  change({id:'v2-exact',checked:true});
+  assert.equal(state.v2Pairs.size,1);
+  checks++;
   await api.launchV2Run();
   const exact = JSON.parse(requests.findLast(r=>r.url==='/api/v2/runs').options.body);
   assert.deepEqual(exact.question_pairs,[{article_id:other.id,question_id:question.id}]);
@@ -146,7 +157,19 @@ async function main() {
   await api.launchV2Run();
   assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
   stalePreview = false;
+  const withdrawal = api.launchV2Run();
+  change({id:'v2-allow-draft',checked:false});
+  await withdrawal;
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
+  assert.match(element('.launch-footnote').textContent,/勾选公开参考说明/);
+  change({id:'v2-allow-draft',checked:true});
+  assert.doesNotMatch(element('.launch-footnote').textContent,/勾选公开参考说明/);
+  const pending = api.launchV2Run();
   change({dataset:{v2Question:JSON.stringify([article.id,question.id])},checked:true});
+  await pending;
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
+  assert.match(element('#v2-picked-count').textContent,/已选 2 篇，共 2 题/);
+  checks++;
   element('#main').listeners.input({target:{dataset:{v2Config:'question_limit'},value:'1'}});
   assert.equal(api.v2CanLaunch(),false);
   assert.match(element('#v2-selection-warning').textContent,/已选 2 道，超过上限 1/);
@@ -156,10 +179,28 @@ async function main() {
   change({dataset:{v2Article:other.id},checked:true});
   assert.equal(state.v2Pairs.size,1);
   assert.equal(api.v2CanLaunch(),true);
+  await api.loadBank('public-test');
+  assert.equal(state.v2Pairs.size,1);
+  assert.equal(state.v2DraftAccepted,true);
+  publicBank.bank_sha256 = 'new-version';
+  await api.loadBank('public-test');
+  assert.equal(state.v2Pairs.size,0);
+  assert.equal(state.v2DraftAccepted,false);
+  assert.equal(api.v2CanLaunch(),false);
+  checks++;
+  change({id:'v2-exact',checked:true});
+  change({dataset:{v2Question:JSON.stringify([article.id,question.id])},checked:true});
   state.bankId = 'recent-test';
   await api.loadBank('recent-test');
   assert.equal(state.v2Pairs.size,0);
   assert.equal(state.v2Exact,false);
+  checks++;
+
+  change({id:'v2-allow-draft',checked:true});
+  assert.equal(api.v2CanLaunch(),true);
+  api.refreshV2Models([{...state.models[0],available:false}]);
+  assert.equal(state.v2Models.size,0);
+  assert.equal(api.v2CanLaunch(),false);
   checks++;
 
   const conflict = {run_id:'run-fixture',attempt_id:'attempt-fixture',model_id:'fixture',mode:'no_context',
