@@ -43,7 +43,7 @@ _EN_NUMBER = re.compile(
 
 def public_prompt(prompt: str) -> str:
     """Return the visible stem. Unknown wording is left alone."""
-    prompt = prompt.replace("the2026 prize", "the 2026 prize")
+    prompt = prompt.replace("the2026 prize", "the 2026 prize").replace("other2026 prize", "other 2026 prize")
     for suffix, replacement in _CONSTRAINTS.items():
         if prompt.endswith(suffix):
             return prompt.removesuffix(suffix) + replacement

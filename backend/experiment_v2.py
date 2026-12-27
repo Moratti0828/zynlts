@@ -16,6 +16,7 @@ import time
 import uuid
 
 from . import benchmark_v2 as scorer
+from . import development_variant
 from .question_selection import SELECTION_VERSION, select_articles
 from .question_text import public_prompt, public_task
 from .token_budget import prepare_budget
@@ -47,6 +48,8 @@ def banks(bridge):
         value = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=scorer.unique_fields)
         if isinstance(value, dict) and value.get("schema_version") == "reading-bank-v2":
             found[path.stem] = value
+    if development_variant.SOURCE in found:
+        found[development_variant.VARIANT] = development_variant.build(bridge.ROOT / "data")
     for record in bridge.all_objects("bank_v2"):
         found[record["id"]] = record["bank"]
     return found

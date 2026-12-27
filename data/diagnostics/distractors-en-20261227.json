@@ -1,0 +1,347 @@
+{
+  "en-nasa-1992c310d7b6-devpilot": {
+    "q01": {
+      "A": "The Earth-facing port of the station’s Harmony module",
+      "B": "The space-facing port of the station’s Tranquility module",
+      "C": "The forward docking port of the station’s Harmony module"
+    },
+    "q02": {
+      "A": "Oct. 13 is a firm launch date; the flight cannot be rescheduled after it",
+      "C": "Oct. 13 is the launch deadline; the flight can leave before that date",
+      "D": "Oct. 13 is the earliest docking date; the launch is scheduled before then"
+    },
+    "q05": {
+      "A": "Yes; the heart models have already shown improved vascular growth",
+      "B": "Yes; earlier tests confirmed better network formation",
+      "D": "No; the team found no change in network formation"
+    },
+    "q06": {
+      "B": "Anil Menon and Chris Hadfield",
+      "C": "Joshua Kutryk and Tracy Dyson",
+      "D": "Tracy Dyson and Chris Hadfield"
+    }
+  },
+  "en-nasa-2b3fb9c367c3-dev20261020": {
+    "q03": {
+      "A": "It reproduces the wing geometry of a specific passenger aircraft for a flight trial",
+      "B": "It combines the production designs of several aircraft into a single flight-ready wing",
+      "C": "It was built to identify which aircraft design produced a particular pressure pattern"
+    },
+    "q04": {
+      "A": "The wing supplies pressure readings directly, while cameras identify the aircraft from the paint",
+      "C": "The painted wing shows the shape of the model, while pressure is inferred from simulated airflow",
+      "D": "The wing provides a benchmark for camera calibration, while paint colors identify the type of aircraft"
+    },
+    "q05": {
+      "A": "Yes; the wing tests measured a specific gain in flight efficiency",
+      "B": "Yes; the tests compared fuel use on two commercial flights",
+      "D": "No; the tests ruled out any efficiency benefit from flexible wings in flight"
+    }
+  },
+  "en-census-8b06d9bbd7de-dev20261020": {
+    "q03": {
+      "A": "All U.S. residents surveyed about their use of AI",
+      "B": "All workers, including those who did not use AI",
+      "C": "Software developers who used AI at work"
+    },
+    "q05": {
+      "B": "The revision reversed the earlier conclusions",
+      "C": "Estimates and conclusions both stayed the same",
+      "D": "The new figures were published without testing"
+    }
+  },
+  "en-census-be20ba82c0cc-dev20261020": {
+    "q03": {
+      "A": "Yes; the pre-tax and post-tax medians both set records",
+      "B": "Yes; the new median exceeded the levels in both 2020 and 2021",
+      "D": "No; post-tax income fell below its 2024 level"
+    },
+    "q04": {
+      "A": "10th percentile rose for the third consecutive year; 90th percentile fell significantly compared with 2024",
+      "B": "Neither the 10th nor the 90th percentile differed significantly from its level in 2024",
+      "C": "10th percentile reached a record high for both measures of income; 90th percentile held steady compared with 2024"
+    },
+    "q05": {
+      "A": "Yes; the ratio rose far enough for the increase to qualify as significant under the test used in the article",
+      "C": "Yes; the margins of error for both percentiles in 1967 were zero, so only sampling error in 2025 affected the test",
+      "D": "No; the reported ratio narrowed between 1967 and 2025, so the comparison does not show a widening gap"
+    }
+  },
+  "en-nih-88aa9c4bbbb9-dev20261020": {
+    "q03": {
+      "B": "Organizing links among publications for researchers to explore",
+      "C": "Showing citations and retractions that help researchers interpret evidence",
+      "D": "Leaving scientific judgments to the researchers examining the findings"
+    },
+    "q04": {
+      "A": "Filter by genes; the tool certifies whether a finding has been replicated",
+      "B": "Filter by chemicals; replication is verified before a study appears in the graph",
+      "C": "Filter by genes; the tool supplies a final quality rating for each related study"
+    },
+    "q05": {
+      "A": "Yes; a link identifies a second publication that independently confirmed the finding",
+      "C": "Yes; publications enter the graph once their results have been replicated",
+      "D": "No; the tool links papers only when a later study has failed to replicate a finding"
+    },
+    "q06": {
+      "A": "It is the final version and the feedback period has closed",
+      "B": "It updates the public version released five years earlier",
+      "D": "It starts a private trial for developers ahead of the public launch"
+    }
+  },
+  "en-nih-63b73a8c608a-dev20261020": {
+    "q03": {
+      "B": "A twelve-lead recording without sleep-stage annotations",
+      "C": "A daytime ECG paired with blood pressure measurements",
+      "D": "A single lead combined with sleep stages inferred by the model"
+    },
+    "q04": {
+      "A": "Predicts stroke, heart failure and atrial fibrillation; needs optimization for myocardial infarction and all-cause death",
+      "B": "Predicts myocardial infarction, heart failure and all-cause death; needs optimization for atrial fibrillation and stroke",
+      "D": "Predicts myocardial infarction, stroke and all-cause death; needs optimization for atrial fibrillation and heart failure"
+    },
+    "q05": {
+      "A": "Yes; comparing risk groups in the study showed that ECG-guided treatment reduced the rate of cardiac events",
+      "C": "Yes; the event rate after clinicians used the scores was lower than in patients receiving usual care",
+      "D": "No; the researchers compared only sleep-stage data and did not follow patients for cardiovascular outcomes"
+    }
+  },
+  "en-loc-359fbdc1a252-dev20261020": {
+    "q03": {
+      "B": "It replaces the center’s collections with a new archive for America250",
+      "C": "It is a privately organized exhibition outside the Library’s America250 program",
+      "D": "It features new works commissioned for America250 in place of items from the archive"
+    },
+    "q04": {
+      "A": "Certificate: Blue Ridge puzzle carving; wooden puzzle: the equator-crossing ceremony",
+      "B": "Certificate: naval ship inspections; wooden puzzle: rhythms used in sailors’ work songs",
+      "C": "Certificate: regional quilting contests; wooden puzzle: holiday cooking traditions"
+    },
+    "q05": {
+      "A": "Yes; he identified the year and the place of his training",
+      "B": "Yes; he learned it in 1978 during the fieldworkers’ visit",
+      "D": "No; he received the puzzle already carved"
+    }
+  },
+  "en-loc-829b92bd1e91-dev20261020": {
+    "q04": {
+      "A": "Gaps in academic preparation among students entering competitive university programs",
+      "C": "Language difficulties that prevent teenagers from finding paid work as reading tutors",
+      "D": "Limited access to training for adults who want to write and publish books"
+    },
+    "q05": {
+      "B": "Literacy Center of West Michigan: paid teen tutoring for K-2 students; Read Alliance: outsized impact for its size",
+      "C": "Literacy Center of West Michigan: affordable book distribution; Read Alliance: training retired teachers as tutors",
+      "D": "Literacy Center of West Michigan: story distribution in South Africa; Read Alliance: sidewalk schools in Brazil"
+    },
+    "q06": {
+      "A": "Yes; each child passed a grade-level reading test before the award",
+      "B": "Yes; the figure of 7,000 counts children who caught up to grade level",
+      "C": "No; the school reported that no student had reached grade level"
+    }
+  },
+  "en-usgs_release-8091ff19244f-dev20261020": {
+    "q03": {
+      "A": "Yes; only state governments are counted as direct grant recipients",
+      "C": "Yes; local and Tribal governments can participate only as partners",
+      "D": "No; the 16 projects are divided between two grant recipients"
+    },
+    "q04": {
+      "B": "Pennsylvania: statewide inventory and post-fire assessments; Nevada: county susceptibility map",
+      "C": "Pennsylvania: post-fire debris flow map; Nevada: county inventory along the I-79 corridor",
+      "D": "Pennsylvania: new rapid-response protocols for landslides; Nevada: a Washington County susceptibility map"
+    },
+    "q06": {
+      "A": "Yes; the county inventories and response plans are listed as completed measures that removed the mapped hazards",
+      "B": "Yes; recipients must show that all landslide hazards have been removed before they can receive an annual grant",
+      "C": "No; the grants cover studies of past events and exclude mapping or other work intended to protect communities at risk"
+    }
+  },
+  "en-govuk-d5865b812982-dev20261020": {
+    "q03": {
+      "A": "The companies must transfer it to the government when the pilot ends",
+      "B": "It enters the public domain once the pilot reaches the commercial stage",
+      "D": "The companies may license it only to government customers outside the UK"
+    },
+    "q04": {
+      "A": "Require larger cash reserves and proof of turnover; limit future sales to public bodies that funded the pilot",
+      "C": "Require a record of past public contracts; transfer IP to the government for later commercial use",
+      "D": "Provide upfront payments for research only; restrict firms to prototypes that cannot be sold after the pilot"
+    },
+    "q05": {
+      "A": "Yes; the announcement compares NHS productivity before and after the introduction of the new solutions",
+      "B": "Yes; the selected firms report productivity gains from deploying their products across the NHS",
+      "C": "No; the announcement excludes NHS productivity from the challenges the participating companies will tackle"
+    }
+  },
+  "en-govuk-027559558240-dev20261024": {
+    "q04": {
+      "B": "Students repay the advance in full before their approved claims are reimbursed separately",
+      "C": "Approved claims come off the advance balance only when a student requests a top-up",
+      "D": "Students receive an extra grant for approved claims and keep their original advance intact"
+    },
+    "q05": {
+      "A": "Students pay for their placements and submit receipts twice before receiving any of the advance money",
+      "C": "It increases the reimbursement for accommodation but still requires students to pay for travel and lodging first",
+      "D": "It provides a cash award after the placement ends to cover the interest on money students borrowed to travel"
+    },
+    "q06": {
+      "A": "Yes; the announcement links the reduction in travel costs to a measured drop in the number of students leaving training",
+      "B": "No; the policy is based on a finding that travel costs have never posed a financial barrier to students in training",
+      "C": "Yes; the announcement compares graduation rates in a trial of students who received advances and those who did not"
+    }
+  },
+  "en-govuk-18a21b651548-dev20261024": {
+    "q04": {
+      "A": "A stormier autumn would bring drought to an end but increase the chance of floods",
+      "B": "The forecast puts the UK at lower risk of both drought and flooding this autumn",
+      "C": "Drought must end in each affected area before flooding can occur there"
+    },
+    "q05": {
+      "A": "To require water companies to increase river releases so wildlife takes precedence over public water supplies",
+      "B": "To suspend drought plans once a water company can show that autumn rainfall will restore its reservoir levels",
+      "D": "To allow reduced river releases in exchange for suspending monitoring of water use and effects on local wildlife"
+    },
+    "q06": {
+      "A": "No; the passage predicts that winter rainfall will restore reservoir levels even if water demand remains high",
+      "B": "Yes; the forecast projects a uniform rate of decline for all reservoirs, including those subject to new restrictions",
+      "C": "Yes; the passage says higher rainfall and cuts in water use would have no effect on storage until next year"
+    }
+  },
+  "en-govuk-2467f63aa2e3-dev20261024": {
+    "q04": {
+      "A": "It describes the maximum grant for each authority, while £222,000 is the minimum allocation for a local food project",
+      "B": "It describes the amount for each authority to divide among households, with a separate grant for planning",
+      "D": "It is an estimate of total spending, with the number of recipients and the value of each grant still undecided"
+    },
+    "q05": {
+      "A": "Authorities are selected by population size, and their grants must be spent on a national campaign promoting healthier diets",
+      "B": "Authorities are selected for high levels of childhood obesity alone, and each must operate a permanent food distribution centre",
+      "D": "Authorities are selected for low grocery sales, and central government decides which local food shops each grant will support"
+    },
+    "q06": {
+      "A": "No; community kitchens are listed among the facilities that local authorities cannot support with their grants",
+      "C": "Yes; the article lists the completed kitchens as examples of work funded in each of the 45 areas",
+      "D": "Yes; the grant requires each authority to open a kitchen before it can choose additional local projects"
+    }
+  },
+  "en-govuk-46ec8bca43bf-dev20261024": {
+    "q04": {
+      "A": "The external ATM takes deposits only, while visiting community bankers handle withdrawals during their shifts",
+      "B": "The ATM is open all day for customers of one bank, while customers of other banks obtain cash from visiting bankers",
+      "D": "Community bankers staff the hub around the clock, while the ATM is accessible only during normal branch hours"
+    },
+    "q05": {
+      "A": "It pays the return fare to Lydney so residents can continue to use a traditional branch after the Chepstow branch closes",
+      "B": "It moves daily cash services to Lydney but gives residents access to Chepstow’s last branch for longer hours before it closes",
+      "C": "It replaces the closing branch with a postal service for cash and cheque deposits, leaving withdrawals to the Lydney branch"
+    },
+    "q06": {
+      "B": "A shared site with round-the-clock ATM access and scheduled banker visits in place of a daily cash counter",
+      "C": "A council-run cash office where businesses make daily deposits and residents book visits to a nearby branch",
+      "D": "A group of full-service branches sharing one building, each with a permanent banking team available every day"
+    }
+  },
+  "en-nasa-5742cda52abd-dev20261024": {
+    "q04": {
+      "B": "Reproduce the patented design for an Earth-based demonstration without proposing a new use",
+      "C": "Adapt the patent for use on spacecraft supporting a future crewed expedition to Mars",
+      "D": "Demonstrate that the patented technology is ready for use in a permanent lunar settlement"
+    },
+    "q05": {
+      "B": "Both tracks apply an existing NASA patent to a problem on Earth, with commercial teams in Earth and nonprofit teams in Space",
+      "C": "Earth develops new products for use in space exploration, while Space evaluates existing patents for commercial use on Earth",
+      "D": "Earth develops navigation systems for Artemis missions, while Space adapts medical patents for use in hospitals on Earth"
+    },
+    "q06": {
+      "A": "No; the showcase accepts only written proposals and excludes teams that have built early models or studied feasibility",
+      "C": "Yes; finalists must include data from a completed mission in their feasibility analyses before pitching their concepts",
+      "D": "Yes; teams receive flight hardware at registration and must report a successful mission at the showcase"
+    }
+  },
+  "en-nasa-b85427f614dd-dev20261024": {
+    "q04": {
+      "A": "By retrieving the capsules after landing and downloading the stored readings",
+      "C": "By reconstructing the breakup from simulations without receiving reentry signals",
+      "D": "By having the station crew download the readings before the vehicle undocks"
+    },
+    "q05": {
+      "A": "Sensors measure heat and pressure during reentry; MERINO offers heavier protection for the higher heat loads of Mars’ dense atmosphere",
+      "B": "Sensors work only before the vehicle undocks; MERINO is a flexible shield designed for lower heat loads on Mars",
+      "C": "Sensors measure motion and pressure during breakup; MERINO is a rigid metal covering selected for its resistance to bending"
+    },
+    "q06": {
+      "A": "Yes; a successful data transmission during reentry qualifies each test material for future crewed missions",
+      "B": "No; the passage limits the materials to cargo vehicles and rules out any future use in crewed spacecraft",
+      "C": "Yes; the cargo vehicle tests reproduce the flight conditions required for certification of all crewed Mars returns"
+    }
+  },
+  "en-nasa-c8f73fc30675-dev20261024": {
+    "q04": {
+      "A": "It will capture targets and pull them down for disposal",
+      "B": "It will dock with targets to replace faulty parts",
+      "C": "It will use a robotic arm to steady each satellite during inspection"
+    },
+    "q05": {
+      "A": "Ground controllers direct each approach using live images, and electric propulsion moves Otter between objects",
+      "B": "Onboard sensors guide each approach, but a separate tug must move Otter from one inspection orbit to another",
+      "C": "The software records images for later navigation decisions, and each target manoeuvres into Otter’s inspection orbit"
+    },
+    "q06": {
+      "A": "It tests guidance software in ground simulations, with the first integrated spacecraft flight planned for a later mission",
+      "C": "It demonstrates debris removal by docking with each satellite and moving it into Earth’s atmosphere for disposal",
+      "D": "It completes an initial round of repairs in orbit to certify the system for future autonomous servicing missions"
+    }
+  },
+  "en-usgs_release-45b67cc6df92-dev20261024": {
+    "q04": {
+      "A": "Because the definition rests on a brief rainfall deficit, even if river flows are normal",
+      "C": "Because river flows recover immediately, but the drought designation lasts for a fixed period after rain returns",
+      "D": "Because streamflow responds only to earlier rainfall totals, independently of soil moisture and groundwater"
+    },
+    "q05": {
+      "B": "Rainfall changes follow changes in streamflow; the forecasts can guide irrigation decisions after a drought ends",
+      "C": "Air temperature alone determines low flows; farmers can plan irrigation without reference to river conditions",
+      "D": "Recreational use is the main driver of low flows; towns can lift water restrictions as soon as rainfall returns"
+    },
+    "q06": {
+      "A": "No; forecasts are available only to developers at test gauges until a version for public use is released",
+      "C": "Yes; the existing network of more than 3,000 gauges gives forecasts for every site between the gauges",
+      "D": "Yes; the current version covers all ungauged sites, and the next update will improve only forecast accuracy"
+    }
+  },
+  "en-usgs_release-7fabf5839d59-dev20261024": {
+    "q04": {
+      "A": "It updates the state’s bedrock boundaries, while the older map focuses on recent surface deposits",
+      "C": "It charts mineral extraction below the surface, whereas the old map shows the distribution of soils used for agriculture",
+      "D": "It adds detail to the old map’s bedrock structures while continuing to omit recent surface sediments"
+    },
+    "q05": {
+      "A": "Sediments limit the movement of water into aquifers; researchers mapped them by revising the 1986 bedrock map without other map sources",
+      "B": "Bedrock alone carries water to aquifers; researchers combined soil and geologic maps but left elevation data out of the statewide analysis",
+      "C": "Sediments supply materials for construction; researchers relied on a single new satellite image in place of earlier geologic and soil maps"
+    },
+    "q06": {
+      "B": "Yes; the map reports 76.0% as the measured share of land",
+      "C": "Yes; the phrase specifies the next whole percentage point",
+      "D": "No; the passage places the sediment share below 75%"
+    }
+  },
+  "en-usgs_release-fa544e633561-dev20261024": {
+    "q04": {
+      "A": "A forecast of resources expected to yield a profit at current market prices and extraction costs",
+      "B": "The volume of oil and gas already sold from producing wells in the Buda Limestone formation",
+      "D": "A measure of the oil and gas consumed in the United States from this formation in the past year"
+    },
+    "q05": {
+      "A": "It forecasts future oil and gas prices and gives land managers a basis for setting tax rates for private drilling companies",
+      "B": "It measures commercially profitable reserves and tells private companies which identified deposits they are required to drill",
+      "C": "It reports past fuel consumption and provides a record of production that takes the place of land-use planning"
+    },
+    "q06": {
+      "A": "Yes; the assessment identifies the precise locations where companies will drill their exploration wells",
+      "C": "Yes; the policy guidance includes a schedule of drilling sites for each private operator",
+      "D": "No; the results are reserved for government agencies and are unavailable to private exploration teams"
+    }
+  }
+}
