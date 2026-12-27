@@ -63,6 +63,20 @@ class ComparisonHTTP(unittest.TestCase):
         with patch("scripts.source_dates.audit", return_value=({}, [])):
             self.assertEqual(self.request(path)[0], 409)
 
+    def test_citation_trial_delivers_both_arms_only_after_verification(self):
+        path = "/api/archive/paired/dev-id-02"
+        self.assertEqual(self.request(path, token=False)[0], 401)
+        status, headers, body = self.request(path)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        data = json.loads(body)
+        self.assertEqual(data["design"]["protocol"], "DEV-ID-02")
+        self.assertEqual(len(data["pairs"]), 32)
+        self.assertFalse(data["report"]["formal"])
+        self.assertEqual(data["report"]["calls"], 64)
+        with patch("scripts.citation_trial.verify", side_effect=ValueError("Mismatch")):
+            self.assertEqual(self.request(path)[0], 409)
+
     def test_verified_public_arms_and_minimal_errors(self):
         path = "/api/archive/paired/dev-pair-01"
         status, headers, body = self.request(path)

@@ -52,6 +52,7 @@ def main(argv=None):
         ('shortcut-audit', [sys.executable, 'scripts/audit_shortcuts.py']),
         ('exp001-replay', [sys.executable, 'scripts/verify_exp001.py']),
         ('paired-pilot', [sys.executable, '-B', '-S', 'scripts/paired_pilot.py', 'verify', 'evidence/dev-pair-01']),
+        ('citation-trial', [sys.executable, '-B', '-S', 'scripts/citation_trial.py', 'verify', 'evidence/dev-id-02']),
         ('source-readiness', [sys.executable, '-B', '-S', 'scripts/audit_source_readiness.py',
                               '--check', 'evidence/strict-20261227/source-readiness.json']),
         ('source-dates', [sys.executable, '-B', '-S', 'scripts/source_dates.py',
@@ -99,11 +100,11 @@ def main(argv=None):
     count = test_count((args.output / 'python-tests.log').read_text(encoding='utf-8'))
     paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend', 'data/diagnostics', 'data/annotation',
                                          'review/round-2', 'review/receipts', 'review/sv-q14', 'evidence/dev-pair-01',
-                                         'evidence/milestones', 'evidence/source-dates']
+                                         'evidence/milestones', 'evidence/source-dates', 'evidence/dev-id-02']
                     for p in (ROOT / directory).rglob('*')
                     if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('.')}
                    | set((ROOT / 'data/candidates').glob('*/source-discovery.json'))
-                   | {ROOT / name for name in ['docs/experiments/DEV-PAIR-01.md',
+                   | {ROOT / name for name in ['docs/experiments/DEV-PAIR-01.md', 'docs/experiments/DEV-ID-02.md',
                                                 'evidence/strict-20261227/source-readiness.json',
                                                 'evidence/strict-20261227/ubuntu-exp001.json',
                                                 'evidence/strict-20261227/original-linux.json',

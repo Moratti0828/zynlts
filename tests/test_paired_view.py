@@ -66,19 +66,7 @@ class PairedViewTests(unittest.TestCase):
         self.assertNotEqual(pair["A"]["task"], pair["B"]["task"])
         self.assertTrue(pair["B"]["evidence_exact"])
         # The list, actions, filters, zero state and text-only payload use shipped JS.
-        harness = """
-const assert = require('node:assert/strict');
-const nodes = new Map();
-function element(tag) {
-  return {tag,style:{},children:[],value:'',append(...children){this.children.push(...children)},
-          replaceChildren(...children){this.children = children},setAttribute(key,v){this[key]=v}};
-}
-const document = {createElement:element,getElementById(id){
-  if (!nodes.has(id)) nodes.set(id,element(id));
-  return nodes.get(id);
-}};
-document.getElementById('payload').textContent = """ + json.dumps(payload) + ";\n"
-        harness += script + """
+        self.exercise(payload, script, """
 assert.equal(state.list.length,32);
 assert.equal(outcome(state.list[0]),'B_only');
 assert.equal($('arms').children.length,2);
@@ -110,8 +98,59 @@ assert.equal(state.list.length,24);
 $('metric').value='answer';$('metric').onchange();
 assert.equal(state.list.length,32);
 assert.equal($('unknown-option').disabled,false);
-"""
+""")
+
+    @staticmethod
+    def exercise(payload, script, assertions):
+        harness = """
+const assert = require('node:assert/strict');
+const nodes = new Map();
+function element(tag) {
+  return {tag,style:{},children:[],value:'',append(...children){this.children.push(...children)},
+          replaceChildren(...children){this.children = children},setAttribute(key,v){this[key]=v}};
+}
+const document = {createElement:element,getElementById(id){
+  if (!nodes.has(id)) nodes.set(id,element(id));
+  return nodes.get(id);
+}};
+document.getElementById('payload').textContent = """ + json.dumps(payload) + ";\n"
+        harness += script + assertions
         subprocess.run(["node"], input=harness, text=True, check=True, timeout=10)
+
+    def test_saved_citation_trial_matches_all_view_modes(self):
+        from scripts import citation_trial
+        page = view.render(citation_trial.ARCHIVE, self.output).read_text(encoding="utf-8")
+        payload, script = re.findall(r"<script[^>]*>(.*?)</script>", page, re.S)
+        self.exercise(payload, script, """
+assert.equal(constrained, true);
+for (const [scope,n] of [['missing',4],['mismatch',14],['unsupported',10]]) {
+  $('scope').value=scope; $('scope').onchange();
+  assert.equal(state.list.length,n);
+  assert.ok($('subset').textContent.includes('筛选后 '+n+' 题'));
+}
+$('reset').onclick();
+assert.equal($('subset').textContent,'');
+assert.ok(data.pairs.every(p => !changed(p) && p.A.format_sha256 !== p.B.format_sha256));
+for (const [key, field, n] of [['answer','correct',32],['evidence','evidence_exact',24],['joint','joint_answerable',24]]) {
+  $('metric').value=key;
+  $('metric').onchange();
+  assert.equal(state.list.length, n);
+  for (const arm of ['A','B']) {
+    assert.equal(Number($(arm.toLowerCase()+'-score').children[0].textContent), data.report.groups.all[arm][field]);
+  }
+  if (key === 'evidence') {
+    for (const [group,count] of Object.entries(data.report.evidence_pairs)) {
+      buttons[group].onclick();
+      assert.equal(state.list.length,count);
+    }
+    $('reset').onclick();
+  }
+  for (let i=1; i<n; i++) { $('next').onclick(); assert.equal(state.i,i); }
+}
+$('metric').value='answer'; $('metric').onchange();
+$('scope').value='invalid'; $('scope').onchange();
+assert.equal(state.list.length, data.pairs.filter(p=>p.A.score.unknown_id || p.B.score.unknown_id).length);
+""")
 
     def test_only_the_citation_schema_changes_in_constraint_mode(self):
         from scripts import citation_trial

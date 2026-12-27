@@ -8,7 +8,9 @@ if (constrained) {
   document.title = 'Reading Bench · 段落编号约束对比';
   $('heading').textContent = '段落编号约束对比';
   $('limits').textContent = '两版消息完全相同。B 只把可填编号限制在文章的全部段落中，仍允许不引用。编号合法不能证明段落选对。四篇材料均为公开开发题，未独立人审。';
-  $('scope').replaceChildren(...[['','所有输入'],['invalid','引用未知编号'],['issue','响应错误']].map(([v,t])=>{
+  $('scope').replaceChildren(...[['','所有输入'],['invalid','任一版引用未知编号'],
+    ['missing','B 未引用段落'],['mismatch','B 编号合法但证据不符'],
+    ['unsupported','B 答对但证据不符'],['issue','任一版响应错误']].map(([v,t])=>{
     const o=el('option',t);o.value=v;return o;
   }));
 }
@@ -38,11 +40,21 @@ function badId(p, k) {
   return p[k].answer?.evidence_ids.some(id=>!known.has(id)) || false;
 }
 function changed(p) {return p.A.messages_sha256 !== p.B.messages_sha256;}
+function matchesScope(p, scope) {
+  if (!scope) return true;
+  if (scope==='issue') return p.A.score.error || p.B.score.error;
+  if (scope==='invalid') return badId(p,'A') || badId(p,'B');
+  if (scope==='changed' || scope==='unchanged') return changed(p) === (scope==='changed');
+  if (p.kind==='unanswerable' || p.B.score.error || p.B.evidence_exact) return false;
+  if (scope==='unsupported') return p.B.score.correct === 1;
+  if (scope==='missing') return p.B.answer.evidence_ids.length === 0;
+  return scope==='mismatch' && p.B.answer.evidence_ids.length > 0 && !badId(p,'B');
+}
 function matches(p) {
   const lang = $('lang').value, kind = $('kind').value, scope = $('scope').value;
   return (!lang || data.articles[p.article].language === lang) && (!kind || p.kind === kind)
     && (state.result === 'all' || outcome(p) === state.result)
-    && (!scope || (scope === 'invalid' ? badId(p,'A') || badId(p,'B') : scope === 'issue' ? p.A.score.error || p.B.score.error : changed(p) === (scope === 'changed')));
+    && matchesScope(p,scope);
 }
 function renderArm(p, key) {
   const v = p[key], a = v.answer, issue = v.score.error, ok = v.score.correct;
@@ -105,6 +117,10 @@ function filter() {
     option.value = String(i);
     return option;
   }));
+  const matched = state.list.length;
+  const score = k => state.list.reduce((n,p)=>n+hit(p[k]),0);
+  $('subset').textContent = !matched || matched === ordered.length ? '' :
+    '筛选后 '+matched+' 题中，当前指标达标数为 A '+score('A')+' 题，B '+score('B')+' 题。';
   draw();
 }
 const state = {result:'all',i:0,list:[],metric:constrained ? 'evidence' : 'answer'};

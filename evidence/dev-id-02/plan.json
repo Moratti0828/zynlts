@@ -1,0 +1,39 @@
+{
+  "design": {
+    "protocol": "DEV-ID-02",
+    "model": "qwen2.5:1.5b-instruct-q4_K_M",
+    "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+    "tokenizer": "588f4da0689e48c2174d38b6919d7ba7e6118cd6d513a2a774082c36104abbbd",
+    "config": {
+      "seed": 42,
+      "temperature": 0,
+      "max_tokens": 512,
+      "num_ctx": 8192,
+      "strict_budget": true,
+      "num_thread": 4
+    },
+    "grader": "reading-grader-v2.2-response-evidence-20261223",
+    "versions": {
+      "A": "reading-prompt-v2.2-neutral-20261227",
+      "B": "reading-prompt-v2.2-neutral-20261227"
+    },
+    "banks": {
+      "A": "8ef82c72e9fb4a994df16013e38e7ae403bfc19c3059c756162679c3f3c49eec",
+      "B": "8ef82c72e9fb4a994df16013e38e7ae403bfc19c3059c756162679c3f3c49eec"
+    },
+    "formats": {
+      "A": "unrestricted",
+      "B": "visible_ids"
+    },
+    "protocol_sha256": "cae0b5c79f643c59fdf9db550206e25ed7c825390bb311d1d08dc0d32c8d9b64",
+    "formal": false
+  },
+  "started": "2026-12-27T15:46:13.660315+00:00",
+  "ollama": {
+    "version": "0.13.5"
+  },
+  "dependencies": {
+    "tokenizers": "0.22.2",
+    "jinja2": "3.1.6"
+  }
+}
