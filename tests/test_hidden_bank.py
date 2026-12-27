@@ -141,6 +141,46 @@ class HiddenPreflightTests(unittest.TestCase):
         all_errors = [{**r, "error": "fixture"} for r in rows]
         self.assertFalse(scorer.evaluate(bank, all_errors, ["m"], bootstrap_repetitions=0)["formal"])
 
+    def test_final_row_does_not_make_a_failed_or_cancelled_run_formal(self):
+        # One model and 799 saved synthetic answers. Only simulate the last call.
+        bank = synthetic_bank()
+        model = dict(id="m", name="fixture", digest="fixed", available=True)
+        answer = dict(answer="", unit="", evidence_ids=[], confidence=0.2, abstain=True)
+        plan = [dict(model_id="m", article_id=a["id"], question_id=q["id"])
+                for a in bank["articles"] for q in a["questions"]]
+        for event, status in (("changed", "failed"), ("cancel", "cancelled"), ("normal", "completed")):
+            with self.subTest(event=event):
+                run = dict(status="queued", plan=plan, progress={"done": 799, "total": 800},
+                           snapshots=dict(bank=bank, bank_sha256=runner.digest(bank), models=[model]),
+                           config=dict(grader_version=scorer.VERSION, runner_version=runner.RUNNER_VERSION,
+                                       prompt_version=runner.PROMPT_VERSION, mode="with_context",
+                                       allow_draft=False, strict_budget=True, max_tokens=512, num_ctx=8192,
+                                       bootstrap_repetitions=0),
+                           results=[dict(p, response=answer) for p in plan[:-1]])
+                bridge = MagicMock()
+                bridge.VersionChanged = RuntimeError
+                bridge.get.return_value = run
+                after = dict(model, digest="other") if event == "changed" else model
+                bridge.model_status.side_effect = [model, after]
+                bridge.now.return_value = "fixture"
+                writes = []
+                bridge.put.side_effect = lambda _, __, r: writes.append((r["status"], r.get("formal", False)))
+
+                def last_call(*args):
+                    run["cancel_requested"] = event == "cancel"
+                    return json.dumps(answer), {"input_tokens": 32}
+
+                with patch.object(runner, "budget", return_value={"input_tokens": 32, "exact": True}), \
+                     patch.object(runner, "call_model", side_effect=last_call) as call:
+                    runner.execute_run("fixture", bridge)
+                call.assert_called_once()
+                self.assertEqual(run["status"], status)
+                self.assertTrue(run["evaluation"]["execution_complete"])
+                self.assertEqual(len(run["evaluation"]["rows"]), 800)
+                self.assertEqual(run["formal"], status == "completed")
+                self.assertEqual(run["evaluation"]["formal"], run["formal"])
+                self.assertFalse(any(formal for state, formal in writes if state != "completed"))
+
     def test_public_overlap_blocks_all_formal_paths_even_after_renaming(self):
         bank = synthetic_bank()
         bank["articles"][0]["source_url"] = gate.load(gate.DATA / "corpus.json")["articles"][0]["source_url"]

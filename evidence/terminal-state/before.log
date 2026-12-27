@@ -1,0 +1,33 @@
+test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) ...
+  test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) (event='changed') ... FAIL
+  test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) (event='cancel') ... FAIL
+  test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) (event='normal') ... FAIL
+
+======================================================================
+FAIL: test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) (event='changed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_hidden_bank.py", line 180, in test_final_row_does_not_make_a_failed_or_cancelled_run_formal
+    self.assertEqual(run["formal"], status == "completed")
+AssertionError: True != False
+
+======================================================================
+FAIL: test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) (event='cancel')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_hidden_bank.py", line 180, in test_final_row_does_not_make_a_failed_or_cancelled_run_formal
+    self.assertEqual(run["formal"], status == "completed")
+AssertionError: True != False
+
+======================================================================
+FAIL: test_final_row_does_not_make_a_failed_or_cancelled_run_formal (test_hidden_bank.HiddenPreflightTests.test_final_row_does_not_make_a_failed_or_cancelled_run_formal) (event='normal')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/test_hidden_bank.py", line 182, in test_final_row_does_not_make_a_failed_or_cancelled_run_formal
+    self.assertFalse(any(formal for state, formal in writes if state != "completed"))
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 1 test in 0.362s
+
+FAILED (failures=3)

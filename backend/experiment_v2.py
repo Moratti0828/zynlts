@@ -337,7 +337,7 @@ def _no_evidence_view(value):
     return value
 
 
-def refresh(run, repetitions):
+def refresh(run, repetitions, *, completed=False):
     models, bank = run["snapshots"]["models"], run["snapshots"]["bank"]
     responses = [{"model_id": r["model_id"], "article_id": r["article_id"], "question_id": r["question_id"],
                   "response": r.get("response"), "error": r.get("error")} for r in run["results"]]
@@ -347,7 +347,12 @@ def refresh(run, repetitions):
         evaluation = _no_evidence_view(evaluation)
         evaluation["formal"] = False
         evaluation["diagnostic_note"] = "无文章先验知识对照：只分析答案，不评分文本证据，不等于训练污染检测。"
-    evaluation["execution_complete"] = len(run["results"]) == len(run["plan"])
+    evaluation["execution_complete"] = evaluation["execution_complete"] and len(run["results"]) == len(run["plan"])
+    # The last response is persisted before the terminal status. A digest change
+    # or a cancellation may still leave every planned row present.
+    if evaluation["formal"] and not (completed and evaluation["execution_complete"]):
+        evaluation["formal"] = False
+        evaluation["diagnostic_note"] = "当前运行未正常完成，仅保留逐题记录和诊断统计。"
     run["formal"] = evaluation["formal"]
     run["evaluation"] = evaluation
     run["summary"] = [{"model_id": m["id"], "model_name": m["name"],
@@ -519,9 +524,11 @@ def export_run(run, fmt):
 
 
 def _finish(run, timestamp):
-    refresh(run, run["config"]["bootstrap_repetitions"])
     status = "completed" if any(not r.get("error") for r in run["results"]) else "failed"
-    run.update(status="cancelled" if run.get("cancel_requested") else status, finished_at=timestamp)
+    if run.get("cancel_requested"):
+        status = "cancelled"
+    refresh(run, run["config"]["bootstrap_repetitions"], completed=status == "completed")
+    run.update(status=status, finished_at=timestamp)
 
 
 def finalize_saved_run(run, timestamp):
