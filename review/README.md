@@ -1,7 +1,8 @@
 # Reading Bench 与 SparseVision-CLI 的三轮互评
 
-2026 年 12 月 27 日整理。两组各自从 Q1 编号。下文用 **RB** 表示被评项目 Reading Bench，用 **SV** 表示被评项目 SparseVision-CLI。
+2026 年 12 月 28 日更新。两组各自从 Q1 编号。下文用 **RB** 表示被评项目 Reading Bench，用 **SV** 表示被评项目 SparseVision-CLI。
 
+- **按问题查看证据**　[交叉验证计划与逐项复检](verification-map.md)列出两组的需求变更、缺陷验证与对比实验，直接链接至原始记录对应行。
 - **核对 Reading Bench 的修复**　[六项问题及签收范围](findings.md) · [12 月 23 日技术答复](round-2/README.md) · [对方 12 月 27 日综合评阅](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/EVALUATION_REPORT.md)
 - **核对本组的评阅工作**　[对 SparseVision-CLI 的复检报告](sparsevision.md) · [对方的三轮答复索引](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/README.md)
 
