@@ -113,7 +113,15 @@ def seed():
     for run in all_objects("run"):
         if run["status"] in {"queued", "running"}:
             note = "服务重启中断了实验；已有结果已保留，可从未完成项续跑。" if run.get("protocol") == experiment_v2.PROTOCOL else "服务重启中断了实验；已有结果已保留，请新建实验复跑。"
-            run.update(status="interrupted", finished_at=now(), error=note)
+            finalized = False
+            if run.get("protocol") == experiment_v2.PROTOCOL:
+                try:
+                    finalized = experiment_v2.finalize_saved_run(run, now())
+                except Exception as exc:
+                    # A stale or malformed snapshot must not block other runs at startup.
+                    note = f"重启后无法核对已保存的结果，请检查版本和快照。{type(exc).__name__}: {str(exc)[:180]}"
+            if not finalized:
+                run.update(status="interrupted", finished_at=now(), error=note)
             put("run", run["id"], run)
 
 

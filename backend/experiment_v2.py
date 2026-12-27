@@ -467,9 +467,7 @@ def execute_run(identity, bridge):
                 return
         with bridge.LOCK:
             run = bridge.get("run", identity)
-            refresh(run, run["config"]["bootstrap_repetitions"])
-            run.update(status="cancelled" if run.get("cancel_requested") else "completed" if any(not r.get("error") for r in run["results"]) else "failed",
-                       finished_at=bridge.now())
+            _finish(run, bridge.now())
             bridge.put("run", identity, run)
     except Exception as exc:
         with bridge.LOCK:
@@ -500,3 +498,42 @@ def export_run(run, fmt):
             values[key] = value
         writer.writerow(values)
     return ("\ufeff" + output.getvalue()).encode("utf-8"), "text/csv; charset=utf-8"
+
+
+def _finish(run, timestamp):
+    refresh(run, run["config"]["bootstrap_repetitions"])
+    status = "completed" if any(not r.get("error") for r in run["results"]) else "failed"
+    run.update(status="cancelled" if run.get("cancel_requested") else status, finished_at=timestamp)
+
+
+def finalize_saved_run(run, timestamp):
+    """Recover a crash between the final result commit and the terminal status commit."""
+    plan, results = run["plan"], run["results"]
+    if not plan or len(results) < len(plan):
+        return False
+    config, snapshots = run["config"], run["snapshots"]
+    bank = snapshots["bank"]
+    if (config["grader_version"] != scorer.VERSION or config["prompt_version"] != PROMPT_VERSION
+            or config["runner_version"] != RUNNER_VERSION or digest(bank) != snapshots["bank_sha256"]
+            or config["model_ids"] != [m["id"] for m in snapshots["models"]]
+            or run["progress"] != {"done": len(plan), "total": len(plan)}):
+        raise ValueError("无法按原版本和快照完成恢复")
+    expected = [(m, a["id"], q["id"]) for m in config["model_ids"]
+                for a in bank["articles"] for q in a["questions"]]
+
+    def key(item):
+        return item["model_id"], item["article_id"], item["question_id"]
+
+    if (len(set(expected)) != len(expected) or [key(p) for p in plan] != expected
+            or [key(row) for row in results] != expected):
+        raise ValueError("题库、计划与已保存结果不一致")
+    attempts = run["attempts"]
+    recorded = [(key(a), a["id"], a["status"]) for a in attempts
+                if a["status"] != "unknown_outcome_after_interrupt"]
+    expected_records = [(key(row), row["attempt_id"], "recorded_error" if row.get("error") else "recorded_response")
+                        for row in results]
+    if len({a["id"] for a in attempts}) != len(attempts) or recorded != expected_records:
+        raise ValueError("已保存结果缺少对应的调用记录")
+    _finish(run, timestamp)
+    run["finalized_after_restart"] = True
+    return True
