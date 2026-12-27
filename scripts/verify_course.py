@@ -34,6 +34,7 @@ def test_count(log):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--history', action='store_true', help='Verify source provenance and hosted timing against a full Git checkout')
     args = parser.parse_args(argv)
     if sys.version_info < (3, 11):
         parser.error('Python 3.11+ required')
@@ -50,8 +51,20 @@ def main(argv=None):
         ('peer-regression', [sys.executable, 'scripts/verify_peer.py']),
         ('shortcut-audit', [sys.executable, 'scripts/audit_shortcuts.py']),
         ('exp001-replay', [sys.executable, 'scripts/verify_exp001.py']),
+        ('paired-pilot', [sys.executable, '-B', '-S', 'scripts/paired_pilot.py', 'verify', 'evidence/dev-pair-01']),
+        ('source-readiness', [sys.executable, '-B', '-S', 'scripts/audit_source_readiness.py',
+                              '--check', 'evidence/strict-20261227/source-readiness.json']),
+        ('sv-replay', [sys.executable, '-B', '-S', 'scripts/verify_sv_review.py']),
         ('defense-drill', [sys.executable, 'scripts/course_defense_drill.py', '--output', str(args.output.resolve() / 'defense-drill')]),
     ]
+    if args.history:
+        checks.extend([
+            ('source-history', [sys.executable, '-B', '-S', 'scripts/verify_provenance.py', '--require-history']),
+            ('exp001-hosted', [sys.executable, '-B', '-S', 'scripts/verify_exp001.py', '--history',
+                               '--replicate', 'evidence/strict-20261227/ubuntu-exp001.json',
+                               '--source-commit', '81d36b441e18eb4e1692519b812b5823b8f12ec7',
+                               '--result-sha256', 'b9c51c16e83b79b52d4c6782f56cacafedd0e32e0585cf6c458c6386ac860e2c']),
+        ])
     rows = []
     with tempfile.TemporaryDirectory(prefix='reading-course-') as state:
         env = dict(os.environ, READING_BENCH_DATA_DIR=state, PYTHONIOENCODING='utf-8')
@@ -73,10 +86,14 @@ def main(argv=None):
                          'log_sha256': hashlib.sha256(log.read_bytes()).hexdigest()})
     count = test_count((args.output / 'python-tests.log').read_text(encoding='utf-8'))
     paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend', 'data/diagnostics', 'data/annotation',
-                                         'review/round-2', 'review/receipts']
+                                         'review/round-2', 'review/receipts', 'review/sv-q14', 'evidence/dev-pair-01']
                     for p in (ROOT / directory).rglob('*')
                     if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('.')}
-                   | {ROOT / name for name in ['data/benchmark-spec-v2.json', 'requirements-tokenizer.txt',
+                   | set((ROOT / 'data/candidates').glob('*/source-discovery.json'))
+                   | {ROOT / name for name in ['docs/experiments/DEV-PAIR-01.md',
+                                                'evidence/strict-20261227/source-readiness.json',
+                                                'evidence/strict-20261227/ubuntu-exp001.json',
+                                                'data/benchmark-spec-v2.json', 'requirements-tokenizer.txt',
                                                 '.github/workflows/verify.yml', 'data/corpus.json']})
     report = {'executed_at': dt.datetime.now(dt.timezone.utc).isoformat(),
               'git_head': revision(),
