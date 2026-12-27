@@ -190,6 +190,22 @@ def serialize(payload):
     return json.dumps(payload, ensure_ascii=False, allow_nan=False, sort_keys=True, indent=2) + "\n"
 
 
+def checked_rows():
+    """Only display locations for the exact archived release and matching texts."""
+    result, rows = audit()
+    summary = ROOT / "evidence/source-dates/summary.json"
+    if serialize(result) != serialize(load(summary)):
+        raise ValueError("Cannot verify archived dates")
+    texts = {}
+    for name, expected in result["manifests"].items():
+        raw = (DATA / "candidates" / name / "source-discovery.json").read_bytes()
+        if digest(raw) != expected:
+            raise ValueError("Inventory changed during verification")
+        for item in json.loads(raw, object_pairs_hook=unique_fields)["captures"]:
+            texts[item["id"]] = item["sha256"]
+    return [dict(row, text_sha256=texts[row["candidate"]]) for row in rows]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", type=Path, help="Check a saved summary including the digest of all locators")

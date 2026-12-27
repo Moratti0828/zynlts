@@ -55,7 +55,7 @@ const source = fs.readFileSync(path.join(root, 'frontend/app.js'), 'utf8');
 const bootstrap = '  readRoute(); loadData();';
 assert.equal(source.split(bootstrap).length,2,'Expected one app bootstrap');
 vm.runInNewContext(source.replace(bootstrap,
-  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive};'), sandbox);
+  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive,dateMatches,dateControls,dateDetail,dateCheck,filteredCandidates};'), sandbox);
 const api = sandbox.__offline, state = api.state;
 
 async function main() {
@@ -220,6 +220,30 @@ async function main() {
   api.refreshV2Models([{...state.models[0],available:false}]);
   assert.equal(state.v2Models.size,0);
   assert.equal(api.v2CanLaunch(),false);
+  checks++;
+
+  const page = {path:'data/candidates/demo/record.html',line:17,field:'article:published_time',day:'2026-09-19'};
+  const datum = {candidate:'item',language:'zh',provider:'nbs',kind:'publication',public_overlap:[],
+    possible_bins:['medium'],primary:page,listings:[],updates:[{...page,day:'2026-09-22'}],recorded_day:page.day};
+  assert.equal(api.dateMatches(datum,'updated'),true);
+  assert.equal(api.dateMatches(datum,'review'),true);
+  assert.equal(api.dateMatches({...datum,public_overlap:['identity']},'review'),false);
+  assert.equal(api.dateMatches({...datum,possible_bins:[]},'review'),false);
+  assert.equal(api.dateMatches({...datum,updates:[page]},'updated'),false);
+  assert.equal(api.dateMatches({...datum,kind:'listing_only'},'review'),false);
+  checks++;
+  state.workspace={articles:[{id:'item',provider:'nbs',language:'zh'}]};
+  api.dateCheck.rows=new Map([['item',datum]]);
+  api.dateCheck.filter='review';
+  assert.equal(api.filteredCandidates().length,1);
+  state.candidateLanguage='en';
+  assert.equal(api.filteredCandidates().length,0);
+  assert.match(api.dateControls(state.workspace.articles),/待核中文文章页（0）/);
+  state.candidateLanguage='all';
+  assert.match(api.dateDetail('item'),/record.html#L17/);
+  assert.match(api.dateDetail('item'),/2026-09-22/);
+  api.dateCheck.rows=null;api.dateCheck.filter='all';
+  assert.equal(api.dateDetail('item'),'');
   checks++;
 
   const conflict = {run_id:'run-fixture',attempt_id:'attempt-fixture',model_id:'fixture',mode:'no_context',

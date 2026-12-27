@@ -22,7 +22,12 @@ def _json(path, limit=50_000_000):
 
 
 def _body(record, root):
-    """Only UTF-8 text under the candidate directory is accessible."""
+    """Historic builders require a separate verified snapshot."""
+    return _read_body(record, root, preview=False)[0]
+
+
+def _read_body(record, root, *, preview):
+    """Only the workspace may use a matching embedded copy when a .txt file is absent."""
     value = record.get("text_path")
     if not isinstance(value, str) or not value:
         raise ValueError("候选正文文件未声明")
@@ -30,16 +35,24 @@ def _body(record, root):
     boundary = (root / "data" / "candidates").resolve()
     if not path.is_relative_to(boundary) or path.suffix.lower() != ".txt":
         raise ValueError("候选正文路径无效")
-    if not path.is_file() or path.stat().st_size > 2_000_000:
-        raise ValueError("候选正文缺失或过大")
-    text = path.read_text(encoding="utf-8")
-    # The collector appends one final LF when writing the snapshot.
-    if text.endswith("\n"):
-        text = text[:-1]
+    if preview and not path.exists() and not (root / value).is_symlink():
+        text = record.get("text")
+        if (not isinstance(text, str) or not text.strip() or
+                len(text.encode("utf-8")) > 2_000_000):
+            raise ValueError("候选正文缺失或过大")
+        source = "manifest"
+    else:
+        if not path.is_file() or path.stat().st_size > 2_000_000:
+            raise ValueError("候选正文缺失或过大")
+        text = path.read_text(encoding="utf-8")
+        # The collector appends one final LF only to the separate snapshot.
+        if text.endswith("\n"):
+            text = text[:-1]
+        source = "snapshot"
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     if not re.fullmatch(r"[a-f0-9]{64}", str(record.get("sha256", ""))) or digest != record["sha256"]:
         raise ValueError("候选正文 hash 与采集记录不一致")
-    return text
+    return text, source
 
 
 def _records(root):
@@ -89,7 +102,7 @@ def benchmark_spec(root=ROOT):
     return payload if isinstance(payload, dict) else {}
 
 
-def _public(record, pool, root):
+def _public(record, pool, root, *, detail=False):
     item = {key: record.get(key) for key in PUBLIC_FIELDS}
     # reviewed=true in old demo imports is not an independent human review.
     item["annotation_status"] = record.get("annotation_status") if record.get("annotation_status") in STATES else "candidate"
@@ -97,9 +110,13 @@ def _public(record, pool, root):
     item["questions_count"] = len(record.get("questions", [])) if isinstance(record.get("questions"), list) else 0
     item["runnable"] = False
     try:
-        text = _body(record, root)
-        item.update(body_available=True, hash_verified=True, character_count=len(text))
+        text, source = _read_body(record, root, preview=True)
+        item.update(body_available=True, body_source=source, hash_verified=True, character_count=len(text))
+        if detail:
+            item["text"] = text
     except (OSError, ValueError, UnicodeError) as exc:
+        if detail:
+            raise
         item.update(body_available=False, hash_verified=False, body_error=str(exc))
     return item
 
@@ -158,6 +175,8 @@ def workspace_summary(root=ROOT):
     for article in articles:
         article["annotation_question_count"] = sum(len(a["questions"]) for a, _, _ in annotations if a["source_cluster_id"] == article["id"])
     counts = {"total": len(articles), "downloaded": sum(a["body_available"] for a in articles), "language": {"zh": 0, "en": 0}, "states": {s: 0 for s in STATES}, "questions": sum(a["questions_count"] for a in articles), "runnable": 0}
+    counts["separate_snapshots"] = sum(a.get("body_source") == "snapshot" for a in articles)
+    counts["manifest_previews"] = sum(a.get("body_source") == "manifest" for a in articles)
     for article in articles:
         counts["language"][article.get("language") or "unknown"] = counts["language"].get(article.get("language") or "unknown", 0) + 1
         counts["states"][article["annotation_status"]] += 1
@@ -171,8 +190,7 @@ def workspace_article(identity, root=ROOT):
     records, _, _ = _records(root)
     for record, pool in records:
         if record["id"] == identity:
-            item = _public(record, pool, root)
-            item["text"] = _body(record, root)
+            item = _public(record, pool, root, detail=True)
             item["paragraphs"] = [{"id": f"p{index + 1:03d}", "text": paragraph} for index, paragraph in enumerate(item["text"].split("\n\n")) if paragraph.strip()]
             item["paragraph_note"] = "当前段落编号用于浏览，正式标注需在清理正文后重新锁定文章版本与稳定 ID。"
             annotations, _ = _annotations(root)

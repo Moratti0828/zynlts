@@ -472,6 +472,12 @@ class Handler(BaseHTTPRequestHandler):
                 fmt = urllib.parse.parse_qs(url.query).get("format", ["json"])[0]
                 data, mime = experiment_v2.export_run(run, fmt)
                 return self.send_bytes(data, mime, extra={"Content-Disposition": f'attachment; filename="{run["id"]}.{fmt}"'})
+            if path == "/api/corpus-workspace/date-checks":
+                from scripts import source_dates
+                try:
+                    return self.json(source_dates.checked_rows())
+                except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+                    return self.json({"error": "日期原件与核查清单不匹配，未展示日期结论"}, 409)
             if path == "/api/corpus-workspace":
                 return self.json(workspace_summary(ROOT))
             match = re.fullmatch(r"/api/corpus-workspace/articles/([a-zA-Z0-9_-]{1,100})", path)

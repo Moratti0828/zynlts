@@ -200,7 +200,7 @@
       if (i === 2) state.articles = data.articles || [];
       if (i === 3) state.runs = data.runs || [];
       if (i === 4) state.methodology = data.markdown || '';
-      if (i === 5) state.workspace = data;
+      if (i === 5) { state.workspace = data; dateCheck.rows=null; dateCheck.filter='all'; }
       if (i === 6) { state.banks = data.banks || []; state.bankError = ''; if (!state.bankId) state.bankId = state.banks[0]?.id || ''; }
     });
     if (!initializedSelection && state.models.length) {
@@ -452,8 +452,75 @@
     const paragraphs = (a.text || '').split(/\n\s*\n|\n/).filter((p) => p.trim());
     return `<article class="panel article-preview"><span class="eyebrow">原文与标注</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name || '未声明来源')}</span>${articleDateMetadata(a)}<span>${number(textLength(a))} 字符</span>${a.source_url ? extLink(a.source_url,'查看原始来源 ↗') : ''}</div><div class="article-body">${paragraphs.map((p,i) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><p>${esc(p)}</p></div>`).join('')}</div><div class="footer-hint">${a.scope ? `文本范围：${esc(({excerpt:'节选',full:'全文'})[a.scope] || a.scope)} · ` : ''}${a.license ? `许可声明：${esc(a.license)}` : '许可未声明'}${a.sha256 ? `<br><span class="mono">SHA-256 ${esc(a.sha256)}</span>` : ''}</div><section class="question-section"><div class="section-heading"><h3>阅读问题与标准答案</h3><span class="muted small">${a.questions?.length || 0} 题</span></div>${(a.questions || []).map((q,i) => `<details class="question-card" ${i === 0 ? 'open' : ''}><summary><span class="badge ${q.type === 'unanswerable' ? 'badge-gold' : ''}">${esc(typeLabel(q.type))}</span><span>${esc(questionText(q))}</span></summary><div class="question-answer"><div class="answer-block"><span class="answer-label">标准答案</span><span>${esc(reference(q))}</span></div><div class="answer-block"><span class="answer-label">文章证据</span><blockquote class="evidence-text">${esc(evidence(q) || (q.type === 'unanswerable' ? '文章中没有足以回答该问题的证据。' : '未记录证据'))}</blockquote></div>${q.answers?.length > 1 ? `<div class="answer-block muted">接受的答案表达：${esc(q.answers.join(' / '))}</div>` : ''}<div class="answer-block muted">${q.reviewed ? '已做来源核对' : '待来源核对'}${q.review_note ? ` · ${esc(q.review_note)}` : ''}</div></div></details>`).join('')}</section></article>`;
   }
+  const dateKinds = {explicit_first_field:'有首发字段',publication:'仅有发布字段',listing_only:'仅有目录日期'};
+  const dateFilters = {all:'全部材料',review:'待核中文文章页',updated:'更新日不同',overlap:'命中公开排除项',
+                       ...dateKinds};
+  const dateCheck = {rows:null, loading:false, filter:'all'};
+  function dateMatches(row, filter) {
+    if (filter === 'all') return true;
+    if (!row) return false;
+    if (filter === 'review') return row.language === 'zh' && row.kind === 'publication' &&
+        row.possible_bins.length>0 && !row.public_overlap.length;
+    if (filter === 'updated') return row.updates.some(u=>u.day!==row.recorded_day);
+    if (filter === 'overlap') return row.public_overlap.length>0;
+    return row.kind === filter;
+  }
+  async function auditDates() {
+    if (dateCheck.loading) return;
+    const workspace = state.workspace;
+    dateCheck.loading = true; render();
+    try {
+      const rows = await api('/api/corpus-workspace/date-checks');
+      if (state.workspace !== workspace) return;
+      const byId = new Map(rows.map(r=>[r.candidate,r]));
+      if (byId.size!==rows.length || rows.length!==workspace.articles.length || workspace.articles.some(a=>{
+        const row=byId.get(a.id);
+        return !row || row.language!==a.language || row.provider!==a.provider || row.recorded_day!==a.published_at ||
+          row.text_sha256!==a.sha256;
+      })) throw new Error('候选清单已变化，请刷新采集进度后重试。');
+      dateCheck.rows = byId;
+      dateCheck.filter = 'all';
+    } catch (e) {
+      dateCheck.rows=null; dateCheck.filter='all';
+      toast(e.message,true);
+    } finally {
+      dateCheck.loading=false;
+      if (state.route==='workspace') selectWorkspaceCandidate();
+    }
+  }
+  function dateControls(articles) {
+    if (!dateCheck.rows) return `<div class="date-controls"><span>可从保存的原始页面核对首发、发布、更新及目录日期。</span>
+      <button type="button" class="button button-secondary" data-action="audit-dates" ${dateCheck.loading?'disabled':''}>${dateCheck.loading?'正在核对原件…':'核对日期出处'}</button></div>`;
+    const inScope=articles.filter(matchesSource);
+    const choices=Object.entries(dateFilters).map(([key,label])=>{
+      const count=inScope.filter(a=>dateMatches(dateCheck.rows.get(a.id),key)).length;
+      return `<option value="${key}" ${dateCheck.filter===key?'selected':''}>${label}（${count}）</option>`;
+    });
+    return `<div class="date-controls"><label class="field">日期与排除条件<select id="candidate-date">${choices.join('')}</select></label>
+      <span>已核对 ${dateCheck.rows.size} 条原始记录。各筛选条件可能重叠，首发字段仍需人工核实。</span></div>`;
+  }
+  function dateDetail(id) {
+    const r=dateCheck.rows?.get(id);
+    if (!r) return '';
+    const entry=(name,x)=>{
+      const url='https://github.com/Moratti0828/zynlts/blob/601262a3c948cbcd6bdb947f87080df51c2d3ddf/'+
+          x.path.split('/').map(encodeURIComponent).join('/')+'#L'+x.line;
+      return `<li>${name}　${esc(x.day)}　${extLink(url,x.field+' · 第 '+x.line+' 行 ↗')}</li>`;
+    };
+    const names={identity:'材料或同源簇',url:'网址',text_or_source:'正文或源文件'};
+    const overlap=r.public_overlap.map(k=>names[k] || k);
+    return `<section class="date-proof"><h3>${esc(dateKinds[r.kind])}</h3>
+      <ul>${r.primary?entry(r.kind==='explicit_first_field'?'首发字段':'文章发布',r.primary):''}
+      ${r.listings.map(x=>entry('机构目录',x)).join('')}${r.updates.map(x=>entry('更新',x)).join('')}</ul>
+      <p>${overlap.length?'已排除，重合项为'+esc(overlap.join('、')):'未命中公开排除项，仍须核查同源关系和授权'}。${r.possible_bins.length?'全文符合至少一个长度分档。':'全文长度未落入目标分档。'}</p>
+      ${r.kind==='listing_only'?'<p>仅保存了目录行，无法据此证实首发时间。</p>':''}</section>`;
+  }
+  function matchesSource(a) {
+    return (state.candidateLanguage==='all' || a.language===state.candidateLanguage) &&
+      (state.candidateProvider==='all' || a.provider===state.candidateProvider);
+  }
   function filteredCandidates() {
-    return (state.workspace?.articles || []).filter((a) => (state.candidateLanguage === 'all' || a.language === state.candidateLanguage) && (state.candidateProvider === 'all' || a.provider === state.candidateProvider));
+    return (state.workspace?.articles || []).filter(a=>matchesSource(a) && dateMatches(dateCheck.rows?.get(a.id),dateCheck.filter));
   }
   function selectWorkspaceCandidate() {
     const articles = filteredCandidates();
@@ -478,16 +545,17 @@
     const providers = [...new Map((data?.articles || []).map((a) => [a.provider,a.source_name])).entries()];
     const stages = [['candidate','正文、日期与许可待审'],['ai_checked','辅助检查完成，人工仍需复核'],['human_reviewed','有独立人工审题记录'],['frozen','锁定正文、题目与划分版本']];
     return `${heading('BILINGUAL BENCHMARK WORKSPACE','题库建设','中英文各半、分别报告。先建立可审查的真实文章池，再锁定题目与标准答案。','<button class="button button-secondary" type="button" data-action="refresh-workspace">'+svg('refresh')+'刷新采集进度</button>')}
-      <section class="panel benchmark-target"><div><span class="eyebrow">正式设计目标</span><h2>120 篇文章 · 中文 60 / 英文 60</h2><p>开发集 20 篇（各 10） · 正式测试集 100 篇（各 50）<br>每篇计划 8 题：6 道可回答题、2 道信息不足题；目标 960 题，尚未完成标注。</p></div><div class="target-count"><strong>${number(counts.downloaded)}</strong><span>已下载并核对 hash 的正文候选</span><small>中文 ${number(counts.language?.zh)} / 英文 ${number(counts.language?.en)} · 候选题目 ${number(counts.questions)} 道</small></div></section>
+      <section class="panel benchmark-target"><div><span class="eyebrow">正式设计目标</span><h2>120 篇文章 · 中文 60 / 英文 60</h2><p>开发集 20 篇（各 10） · 正式测试集 100 篇（各 50）<br>每篇计划 8 题：6 道可回答题、2 道信息不足题；目标 960 题，尚未完成标注。</p></div><div class="target-count"><strong>${number(counts.downloaded)}</strong><span>可预览且摘要一致的正文</span><small>中文 ${number(counts.language?.zh)} / 英文 ${number(counts.language?.en)} · 候选题目 ${number(counts.questions)} 道</small></div></section>
       <div class="stat-grid workspace-stages">${stages.map(([key,note]) => stat(annotationLabels[key],number(counts.states?.[key]),note,'workspace','篇')).join('')}</div>
-      <div class="notice">${esc(data?.notice || '候选正文尚未采集完成。')}<br><strong>当前可运行正式候选 ${number(counts.runnable)} 篇。</strong>候选不会自动进入测评实验；正文、题目和证据审定后才可冻结入库。</div>
+      <div class="notice">${esc(data?.notice || '候选正文尚未采集完成。')}<br>独立文本文件 ${number(counts.separate_snapshots)} 篇 · 采集清单内正文 ${number(counts.manifest_previews)} 篇。<strong>当前可运行正式候选 ${number(counts.runnable)} 篇。</strong>候选不会自动进入测评实验；正文、题目和证据审定后才可冻结入库。</div>
       ${(data?.warnings || []).length ? `<div class="notice error workspace-warning">${data.warnings.map(esc).join('<br>')}</div>` : ''}
+      ${dateControls(data?.articles || [])}
       <div class="workspace-toolbar"><label class="field">阅读语言<select id="candidate-language"><option value="all" ${state.candidateLanguage === 'all' ? 'selected' : ''}>中文与英文</option><option value="zh" ${state.candidateLanguage === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${state.candidateLanguage === 'en' ? 'selected' : ''}>英文</option></select></label><label class="field">来源机构<select id="candidate-provider"><option value="all">全部来源</option>${providers.map(([key,label]) => `<option value="${esc(key)}" ${state.candidateProvider === key ? 'selected' : ''}>${esc(label || key)}</option>`).join('')}</select></label><span class="muted small">筛选结果 ${number(articles.length)} 篇 · 来源 / 领域 / 体裁仍需人工审定</span></div>
-      ${articles.length ? `<div class="library-layout workspace-library"><div class="article-list">${articles.map((a) => `<button type="button" class="article-list-button ${a.id === state.selectedCandidate ? 'active' : ''}" data-candidate="${esc(a.id)}" aria-pressed="${a.id === state.selectedCandidate}"><span class="article-number">${esc(annotationLabels[a.annotation_status] || '待审候选')} · ${esc(a.language === 'zh' ? '中文' : '英文')}</span><h3>${esc(a.title)}</h3><div class="meta"><span>${esc(a.source_name)}</span><span>${date(a.published_at)}</span></div><div class="meta" style="margin-top:9px"><span>${a.language === 'en' ? `${number(a.word_count)} 单词` : `${number(a.han_count)} 汉字`}</span><span>${a.hash_verified ? '正文 hash 已核对' : '正文待检查'}</span></div></button>`).join('')}</div><div>${state.candidateLoading ? '<div class="panel loading-screen"><span class="spinner"></span><span>正在读取已下载正文…</span></div>' : state.candidateError ? `<div class="panel">${empty('正文读取失败',state.candidateError)}</div>` : state.candidateDetail?.id === state.selectedCandidate ? renderCandidate(state.candidateDetail) : '<div class="panel">选择一篇候选文章查看。</div>'}</div></div>` : `<div class="panel">${empty('当前筛选下没有正文候选','采集完成后刷新，或选择其他语言与来源。')}</div>`}
+      ${articles.length ? `<div class="library-layout workspace-library"><div class="article-list">${articles.map((a) => `<button type="button" class="article-list-button ${a.id === state.selectedCandidate ? 'active' : ''}" data-candidate="${esc(a.id)}" aria-pressed="${a.id === state.selectedCandidate}"><span class="article-number">${esc(annotationLabels[a.annotation_status] || '待审候选')} · ${esc(a.language === 'zh' ? '中文' : '英文')}</span><h3>${esc(a.title)}</h3><div class="meta"><span>${esc(a.source_name)}</span><span>${date(a.published_at)}</span></div><div class="meta" style="margin-top:9px"><span>${a.language === 'en' ? `${number(a.word_count)} 单词` : `${number(a.han_count)} 汉字`}</span><span>${a.hash_verified ? (a.body_source==='manifest' ? '清单正文已核对' : '文本文件已核对') : '正文待检查'}</span></div></button>`).join('')}</div><div>${state.candidateLoading ? '<div class="panel loading-screen"><span class="spinner"></span><span>正在读取已下载正文…</span></div>' : state.candidateError ? `<div class="panel">${dateDetail(state.selectedCandidate)}${empty('正文读取失败',state.candidateError)}</div>` : state.candidateDetail?.id === state.selectedCandidate ? renderCandidate(state.candidateDetail) : '<div class="panel">选择一篇候选文章查看。</div>'}</div></div>` : `<div class="panel">${empty('当前筛选下没有正文候选','采集完成后刷新，或选择其他语言与来源。')}</div>`}
       <p class="footer-hint">${(data?.pools || []).map((p) => `${esc(p.name)}：${p.status === 'collecting' ? '仍在采集中' : '采集清单已保存'}`).join(' · ')}</p>`;
   }
   function renderCandidate(a) {
-    return `<article class="panel article-preview candidate-preview"><span class="badge badge-neutral">${esc(annotationLabels[a.annotation_status] || '待审候选')} · 不能直接运行正式测评</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name)}</span><span>${esc(a.language === 'zh' ? '中文' : '英文')}</span><span>官网发布日期 ${date(a.published_at)}</span>${a.first_published_at ? `<span>官网明确首发 ${date(a.first_published_at)}</span>` : '<span>更早首发 / 转载仍待核查</span>'}${extLink(a.source_url,'核对原始来源 ↗')}</div><div class="candidate-provenance"><details><summary>日期证据与采集信息</summary><dl class="model-info"><dt>日期字段</dt><dd>${esc(a.date_evidence?.field || a.date_evidence?.kind || '未声明')}</dd><dt>原始值</dt><dd>${esc(a.date_evidence?.value || '未声明')}</dd><dt>日期说明</dt><dd>${esc(a.date_review_note)}</dd><dt>采集时间</dt><dd>${date(a.downloaded_at,true)}</dd><dt>正文范围</dt><dd>机构正文选择器抽取，尚需清理图注和相关内容</dd><dt>抽取规则</dt><dd>${esc(a.extraction_selector)}</dd><dt>领域建议</dt><dd>${esc(a.domain_provisional)}</dd><dt>体裁建议</dt><dd>${esc(a.genre_provisional)}</dd><dt>正文 hash</dt><dd class="mono">${esc(a.sha256)}</dd><dt>原始快照 hash</dt><dd class="mono">${esc(a.raw_sha256)}</dd></dl></details></div><div class="article-body">${(a.paragraphs || []).map((p) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${esc(p.id)}</span><p>${esc(p.text)}</p></div>`).join('')}</div><p class="footer-hint">${esc(a.paragraph_note)}</p><div class="notice candidate-rights"><strong>许可状态：待逐篇复核</strong><br>${esc(a.rights || '来源尚未声明许可；不能视为可公开分发。')}</div><p class="footer-hint">${esc(a.review_note)}<br>当前问题数：${number(a.questions_count)}。下载正文不等于已编题，也不等于已完成独立人工审题。</p></article>`;
+    return `<article class="panel article-preview candidate-preview"><span class="badge badge-neutral">${esc(annotationLabels[a.annotation_status] || '待审候选')} · 不能直接运行正式测评</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name)}</span><span>${esc(a.language === 'zh' ? '中文' : '英文')}</span><span>登记发布日期 ${date(a.published_at)}</span>${a.first_published_at ? `<span>官网明确首发 ${date(a.first_published_at)}</span>` : '<span>更早首发 / 转载仍待核查</span>'}${extLink(a.source_url,'核对原始来源 ↗')}</div>${a.body_source==='manifest'?'<p class="notice">独立文本文件缺失。此处展示与采集摘要一致的清单正文，仅供核查。</p>':''}${dateDetail(a.id)}<div class="candidate-provenance"><details><summary>日期证据与采集信息</summary><dl class="model-info"><dt>日期字段</dt><dd>${esc(a.date_evidence?.field || a.date_evidence?.kind || '未声明')}</dd><dt>原始值</dt><dd>${esc(a.date_evidence?.value || '未声明')}</dd><dt>日期说明</dt><dd>${esc(a.date_review_note)}</dd><dt>采集时间</dt><dd>${date(a.downloaded_at,true)}</dd><dt>正文范围</dt><dd>机构正文选择器抽取，尚需清理图注和相关内容</dd><dt>抽取规则</dt><dd>${esc(a.extraction_selector)}</dd><dt>领域建议</dt><dd>${esc(a.domain_provisional)}</dd><dt>体裁建议</dt><dd>${esc(a.genre_provisional)}</dd><dt>正文 hash</dt><dd class="mono">${esc(a.sha256)}</dd><dt>原始快照 hash</dt><dd class="mono">${esc(a.raw_sha256)}</dd></dl></details></div><div class="article-body">${(a.paragraphs || []).map((p) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${esc(p.id)}</span><p>${esc(p.text)}</p></div>`).join('')}</div><p class="footer-hint">${esc(a.paragraph_note)}</p><div class="notice candidate-rights"><strong>许可状态：待逐篇复核</strong><br>${esc(a.rights || '来源尚未声明许可；不能视为可公开分发。')}</div><p class="footer-hint">${esc(a.review_note)}<br>当前问题数：${number(a.questions_count)}。下载正文不等于已编题，也不等于已完成独立人工审题。</p></article>`;
   }
   function selectedQuestionCount() {
     const available = state.articles.filter((a) => state.selectedArticles.has(a.id)).reduce((n,a) => n + (a.questions?.length || 0),0);
@@ -982,7 +1050,8 @@
       try { const values = await Promise.all([api('/api/v2/banks'),api('/api/models')]); state.banks = values[0].banks || []; refreshV2Models(values[1].models || []); if (!state.banks.some((b) => b.id === state.bankId)) state.bankId = state.banks[0]?.id || ''; if (state.bankId) await loadBank(state.bankId); else render(); toast('已刷新真实题库与模型。'); }
       catch (error) { toast(error.message,true); button.disabled = false; }
     }
-    if (action === 'refresh-workspace') { try { state.workspace = await api('/api/corpus-workspace'); state.candidateDetail = null; selectWorkspaceCandidate(); toast('已更新真实采集与审定数量。'); } catch (error) { toast(error.message,true); } }
+    if (action === 'audit-dates') { auditDates(); return; }
+    if (action === 'refresh-workspace') { try { state.workspace = await api('/api/corpus-workspace'); dateCheck.rows=null;dateCheck.filter='all';state.candidateDetail = null; selectWorkspaceCandidate(); toast('已更新真实采集与审定数量。'); } catch (error) { toast(error.message,true); } }
     if (action === 'retry-run') { stopPolling(); loadRun(state.routeId); }
     if (action === 'import') $('#import-file').click();
     if (action === 'refresh-runs') { try { const data = await api('/api/runs'); state.runs = data.runs || []; render(); toast('实验记录已更新。'); } catch (error) { toast(error.message,true); } }
@@ -1032,6 +1101,7 @@
     if (el.id === 'result-model') { state.resultModel = el.value; renderRunPreservingFocus(); }
     if (el.id === 'result-view') { state.resultView = el.value; renderRunPreservingFocus(); }
     if (el.id === 'result-language') { state.resultLanguage = el.value; renderRunPreservingFocus(); }
+    if (el.id === 'candidate-date') { dateCheck.filter = el.value; selectWorkspaceCandidate(); }
     if (el.id === 'candidate-language') { state.candidateLanguage = el.value; selectWorkspaceCandidate(); }
     if (el.id === 'candidate-provider') { state.candidateProvider = el.value; selectWorkspaceCandidate(); }
     if (el.id === 'import-file') importFile(el.files[0]);

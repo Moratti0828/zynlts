@@ -46,6 +46,23 @@ class ComparisonHTTP(unittest.TestCase):
             for value in ("private", "dev-pair-01/other", "../../var", "dev-id-02.json"):
                 self.assertEqual(self.request("/api/archive/paired/"+value)[0], 404)
 
+    def test_date_evidence_is_bound_to_saved_sources_and_read_only(self):
+        path = "/api/corpus-workspace/date-checks"
+        self.assertEqual(self.request(path, token=False)[0], 401)
+        status, headers, body = self.request(path)
+        self.assertEqual(status, 200)
+        rows = json.loads(body)
+        self.assertEqual(len(rows), 402)
+        by_id = {r["candidate"]:r for r in rows}
+        self.assertEqual(len(by_id), len(rows))
+        self.assertEqual(by_id["zh-mee-6094a5339838"]["kind"], "listing_only")
+        self.assertEqual(by_id["en-govuk-0efb1164b746"]["kind"], "explicit_first_field")
+        for r in rows:
+            self.assertEqual(len(r["text_sha256"]), 64)
+            self.assertFalse({"questions", "text", "reviewer_id", "human_reviewed"} & set(r))
+        with patch("scripts.source_dates.audit", return_value=({}, [])):
+            self.assertEqual(self.request(path)[0], 409)
+
     def test_verified_public_arms_and_minimal_errors(self):
         path = "/api/archive/paired/dev-pair-01"
         status, headers, body = self.request(path)

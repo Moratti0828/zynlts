@@ -1,0 +1,14 @@
+{
+  "checked": 402,
+  "manifest_previews_by_date_evidence": {
+    "listing_only": 94,
+    "publication": 1
+  },
+  "model_calls": 0,
+  "runnable": 0,
+  "sources": {
+    "manifest": 95,
+    "snapshot": 307
+  },
+  "status": "PASS"
+}
