@@ -1,7 +1,10 @@
 """Critical v2 metric checks. These constructed responses are not model runs."""
 import hashlib
+import json
 import unittest
 
+from backend import benchmark_v2 as scorer
+from backend.experiment_v2 import parse_response
 from backend.benchmark_v2 import evaluate, grade, short_token_f1, validate_bank
 
 
@@ -11,7 +14,77 @@ class MetricV2Contract(unittest.TestCase):
         self.q = {"id": "q", "dimension": "D3", "kind": "short", "prompt": "谁高于谁？",
                   "answers": ["甲高于乙"], "evidence_sets": [["a:p001", "a:p002"], ["a:p003"]],
                   "reasoning_steps": ["连接两项比较关系"]}
-        self.response = {"answer": "甲高于乙", "evidence_ids": ["a:p001", "a:p002"], "abstain": False, "confidence": .8}
+        self.response = {"answer": "甲高于乙", "evidence_ids": ["a:p001", "a:p002"], "abstain": False, "unit": "", "confidence": .8}
+
+    def test_equal_f1_uses_one_chain_independent_of_both_orders(self):
+        ids = self.ids + ["a:p004"]
+        chains = [[ids[0]], ids]
+        reference = None
+        for ordered in (chains, chains[::-1], [ids[::-1], [ids[0]], ids]):
+            q = dict(self.q, evidence_sets=ordered)
+            row = grade(q, self.response, ids)
+            self.assertEqual(row["selected_evidence_ids"], [ids[0]])
+            self.assertEqual(row["evidence_tie_count"], 2)
+            self.assertEqual((row["evidence_precision"], row["evidence_recall"], row["evidence_f1"]), (.5, 1, 2/3))
+            if reference is not None:
+                self.assertEqual(row, reference)
+            reference = row
+
+    def test_disjoint_tied_chains_and_no_overlap(self):
+        ids = self.ids + ["a:p004", "a:p005", "a:p006"]
+        q = dict(self.q, evidence_sets=[ids[1:], [ids[0]]])
+        row = grade(q, dict(self.response, evidence_ids=ids[:3]), ids)
+        self.assertEqual((row["evidence_precision"], row["evidence_recall"], row["evidence_f1"]), (1/3, 1, .5))
+        self.assertEqual(row["evidence_tie_count"], 2)
+        for support in ([], ["unknown"], [ids[0], "unknown"]):
+            row = grade(q, dict(self.response, evidence_ids=support), ids)
+            self.assertEqual((row["selected_evidence_ids"], row["evidence_tie_count"], row["evidence_f1"]), (None, 0, 0))
+        row = grade(q, dict(self.response, evidence_ids=ids[1:]), ids)
+        self.assertEqual((row["selected_evidence_ids"], row["evidence_tie_count"], row["evidence_exact"]), (ids[1:], 1, 1))
+
+    def test_runner_and_grader_reject_the_same_payloads(self):
+        invalid = [{k: v for k, v in self.response.items() if k != field} for field in self.response]
+        invalid.extend(dict(self.response, confidence=x) for x in (None, True, -1, 1.1, float("nan"), float("inf"), 10**400))
+        invalid.extend(dict(self.response, **patch) for patch in (
+            {"extra": 1}, {"unit": None}, {"abstain": 0}, {"answer": " "}, {"abstain": True},
+            {"abstain": True, "answer": "", "evidence_ids": [], "unit": "kg"},
+            {"evidence_ids": ["p", "p"]}, {"evidence_ids": [{}]}))
+        for response in invalid:
+            with self.subTest(payload=response):
+                with self.assertRaises(ValueError) as err:
+                    parse_response(json.dumps(response))
+                row = grade(self.q, response, self.ids)
+                self.assertEqual(row["error"], str(err.exception))
+                self.assertEqual((row["short_em"], row["joint_success"], row["brier_answer"]), (0, 0, None))
+        for confidence in (0, 1):
+            valid = dict(self.response, confidence=confidence)
+            self.assertEqual(parse_response(json.dumps(valid)), valid)
+            self.assertEqual(grade(self.q, valid, self.ids)["short_em"], 1)
+
+    def test_untrusted_responses_retain_planned_denominator_and_upstream_errors(self):
+        bank = self.bank()
+        valid = dict(self.response, answer="A", evidence_ids=["zh:p001"])
+        missing = {k: v for k, v in valid.items() if k != "confidence"}
+        records = [dict(model_id="m", article_id="zh", question_id=f"D{i}", response=value)
+                   for i, value in enumerate([valid, missing, dict(valid, extra=True), valid], 1)]
+        records[-1]["error"] = "upstream-timeout"
+        report = evaluate(bank, records, ["m"], True, 0)
+        summary = report["summaries"]["m"]["zh"]
+        self.assertEqual((summary["planned_questions"], summary["errors"], summary["brier_effective_n"]), (6, 5, 1))
+        self.assertEqual(summary["primary_metrics"]["choice_accuracy"], .2)
+        self.assertEqual(report["rows"][3]["error"], "upstream-timeout")
+        old = evaluate(bank, records, ["m"], True, 0, legacy=True)
+        self.assertEqual(old["grader_version"], scorer.LEGACY_VERSION)
+        self.assertFalse(old["formal"])
+        self.assertEqual(old["summaries"]["m"]["zh"]["primary_metrics"]["choice_accuracy"], .6)
+
+    def test_archive_replay_preserves_old_tie_and_row_shape(self):
+        ids = self.ids + ["a:p004"]
+        q = dict(self.q, evidence_sets=[ids, ids[:1]])
+        old = grade(q, self.response, ids, legacy=True)
+        self.assertEqual((old["evidence_precision"], old["evidence_recall"]), (1, .5))
+        self.assertNotIn("selected_evidence_ids", old)
+        self.assertNotIn("evidence_tie_count", old)
 
     def test_correct_answer_requires_complete_evidence(self):
         self.assertEqual(grade(self.q, self.response, self.ids)["joint_success"], 1)
@@ -56,7 +129,7 @@ class MetricV2Contract(unittest.TestCase):
         bank["articles"] = [article]
         article["questions"] = article["questions"][:2]
         good = {"model_id": "m", "article_id": "zh", "question_id": "D1",
-                "response": {"answer": "A", "evidence_ids": ["zh:p001"], "abstain": False}}
+                "response": {"answer": "A", "evidence_ids": ["zh:p001"], "abstain": False, "unit": "", "confidence": .8}}
         invalid_case = {**good, "model_id": "lower", "response": {**good["response"], "answer": "a"}}
         out = evaluate(bank, [good, invalid_case], ["m", "lower", "missing"], True, 30)
         for model, expected in [("m", .5), ("lower", 0), ("missing", 0)]:
@@ -84,7 +157,7 @@ class MetricV2Contract(unittest.TestCase):
             bank["articles"].append(a)
             for model in ["a", "b"]:
                 records.append({"model_id": model, "article_id": aid, "question_id": "D1",
-                                "response": {"answer": "A" if i < 2 else "B", "evidence_ids": [aid + ":p001"], "abstain": False}})
+                                "response": {"answer": "A" if i < 2 else "B", "evidence_ids": [aid + ":p001"], "abstain": False, "unit": "", "confidence": .8}})
         out = evaluate(bank, records, ["a", "b"], True, 50)
         stats = out["statistics"]["languages"]["zh"]
         self.assertEqual(stats["clusters"], 2)
@@ -110,8 +183,8 @@ class MetricV2Contract(unittest.TestCase):
         records = []
         for a in bank["articles"]:
             for q in a["questions"]:
-                records.append({"model_id": "refuse", "article_id": a["id"], "question_id": q["id"], "response": {"answer": "", "abstain": True, "evidence_ids": [], "confidence": None}})
-                records.append({"model_id": "answer", "article_id": a["id"], "question_id": q["id"], "response": {"answer": "A", "abstain": False, "evidence_ids": [a["id"] + ":p001"], "confidence": None}})
+                records.append({"model_id": "refuse", "article_id": a["id"], "question_id": q["id"], "response": {"answer": "", "abstain": True, "evidence_ids": [], "unit": "", "confidence": .8}})
+                records.append({"model_id": "answer", "article_id": a["id"], "question_id": q["id"], "response": {"answer": "A", "abstain": False, "evidence_ids": [a["id"] + ":p001"], "unit": "", "confidence": .8}})
         out = evaluate(bank, records, ["refuse", "answer", "missing"], True, 10)
         self.assertFalse(out["formal"])
         for lang in ["zh", "en"]:

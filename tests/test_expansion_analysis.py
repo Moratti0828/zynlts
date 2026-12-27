@@ -53,6 +53,27 @@ class ExpansionAnalysisTests(unittest.TestCase):
         manifest = run_quietly(args, api)
         return self.root / name, manifest
 
+    def test_readonly_v21_archive_and_mixed_grader_rejection(self):
+        path, manifest = self.make_matrix("archived")
+        legacy = expansion.scorer.LEGACY_VERSION
+        for key in ("versions", "expected_versions"):
+            manifest[key]["grader_version"] = legacy
+
+        def old_format(run):
+            run["config"]["grader_version"] = legacy
+            manifest["jobs"][0]["actual_config"] = run["config"]
+            for row in run["results"]:
+                row["metrics"].pop("selected_evidence_ids")
+                row["metrics"].pop("evidence_tie_count")
+
+        self.rewrite_run(path, manifest, old_format)
+        audited = expansion.inventory(self.root)
+        self.assertTrue(audited["complete"])
+        self.assertEqual(audited["versions"]["grader_version"], legacy)
+        self.make_matrix("new")
+        with self.assertRaisesRegex(expansion.IntegrityError, "grader versions"):
+            expansion.inventory(self.root)
+
     def rewrite_run(self, directory, manifest, change):
         job = manifest["jobs"][0]
         path = directory / job["json"]

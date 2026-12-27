@@ -11,7 +11,9 @@ import random
 import re
 import unicodedata
 
-VERSION = "reading-grader-v2.1-task-metrics-draft-20261013"
+VERSION = "reading-grader-v2.2-response-evidence-20261223"
+LEGACY_VERSION = "reading-grader-v2.1-task-metrics-draft-20261013"
+RESPONSE_FIELDS = ("answer", "unit", "evidence_ids", "confidence", "abstain")
 DIMENSIONS = ("D1", "D2", "D3", "D4", "D5")
 STATES = {"candidate", "ai_checked", "human_reviewed", "frozen"}
 KINDS = ("choice", "short", "numeric", "unanswerable")
@@ -164,7 +166,47 @@ def validate_bank(bank, allow_draft=False):
     return articles
 
 
-def grade(question, response, paragraph_ids, error=None, language=None):
+def validate_response(response, *, legacy=False):
+    """The runner and offline importer must accept the same five-field payload."""
+    if not isinstance(response, dict) or not isinstance(response.get("answer"), str) or type(response.get("abstain")) is not bool:
+        raise ValueError("invalid_answer_contract" if legacy else "响应缺少有效answer/abstain")
+    if not legacy and set(response) != set(RESPONSE_FIELDS):
+        raise ValueError("响应必须包含且仅包含已声明的五个JSON字段")
+    ids = response.get("evidence_ids")
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("invalid_evidence_contract" if legacy else "evidence_ids必须为不重复的字符串数组")
+    conf = response.get("confidence")
+    if not (legacy and conf is None) and (type(conf) not in (int, float) or not 0 <= conf <= 1):
+        raise ValueError("invalid_confidence_contract" if legacy else "confidence必须为0至1有限数字")
+    if not legacy:
+        if not isinstance(response["unit"], str):
+            raise ValueError("unit必须是字符串")
+        if response["abstain"] and response["unit"].strip():
+            raise ValueError("拒答的unit必须为空")
+    if response["abstain"]:
+        if response["answer"].strip() not in {"", "无法从文章确定", "Cannot be determined from the passage"} or ids:
+            raise ValueError("refusal_contains_answer_or_evidence")
+    elif not response["answer"].strip():
+        raise ValueError("empty_substantive_answer")
+
+
+def _best_evidence(predicted, chains, *, legacy):
+    # Compare F1 by cross multiplication. A tied P/R pair must come from one chain.
+    candidates = chains if legacy else sorted({tuple(sorted(set(chain))) for chain in chains})
+    best, hits, denominator, ties = None, 0, 1, 0
+    for chain in candidates:
+        overlap = len(predicted.intersection(chain))
+        if not overlap:
+            continue
+        size = len(predicted) + len(chain)
+        if overlap * denominator > hits * size:
+            best, hits, denominator, ties = chain, overlap, size, 1
+        elif overlap * denominator == hits * size:
+            ties += 1
+    return best, hits, ties
+
+
+def grade(question, response, paragraph_ids, error=None, language=None, *, legacy=False):
     out = {"output_state": "error", "answer_correct": 0, "evidence_exact": 0,
            "joint_success": 0, "evidence_f1": 0 if question["kind"] != "unanswerable" else None,
            "evidence_precision": 0 if question["kind"] != "unanswerable" else None,
@@ -175,32 +217,24 @@ def grade(question, response, paragraph_ids, error=None, language=None):
            "short_em": 0 if question["kind"] == "short" else None,
            "short_token_f1": 0 if question["kind"] == "short" else None,
            "numeric_strict_accuracy": 0 if question["kind"] == "numeric" else None}
+    if not legacy:
+        out.update(selected_evidence_ids=None, evidence_tie_count=0)
     if error or response is None:
         out["error"] = error or "missing_planned_response"
         return out
-    if not isinstance(response, dict) or not isinstance(response.get("answer"), str) or not isinstance(response.get("abstain"), bool):
-        out["error"] = "invalid_answer_contract"
+    try:
+        validate_response(response, legacy=legacy)
+    except ValueError as exc:
+        out["error"] = str(exc)
         return out
-    supports = response.get("evidence_ids")
-    if not isinstance(supports, list) or not all(isinstance(x, str) for x in supports) or len(supports) != len(set(supports)):
-        out["error"] = "invalid_evidence_contract"
-        return out
+    supports = response["evidence_ids"]
     confidence = response.get("confidence")
-    if confidence is not None and (isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1):
-        out["error"] = "invalid_confidence_contract"
-        return out
     answer = response["answer"].strip()
     unknown = question["kind"] == "unanswerable"
     if response["abstain"]:
-        if answer not in {"", "无法从文章确定", "Cannot be determined from the passage"} or supports:
-            out["error"] = "refusal_contains_answer_or_evidence"
-            return out
         out.update(output_state="refusal", correct_refusal=int(unknown), false_refusal=int(not unknown),
                    answer_correct=int(unknown), error=None)
     else:
-        if not answer:
-            out["error"] = "empty_substantive_answer"
-            return out
         # Unknown cited IDs are a scored evidence failure, not a deleted sample.
         correct = False
         kind = question["kind"]
@@ -221,15 +255,13 @@ def grade(question, response, paragraph_ids, error=None, language=None):
         predicted = set(supports)
         support_ok, support_f1, support_p, support_r = 0, 0, 0, 0
         if not unknown and predicted <= set(paragraph_ids):
-            for chain in question["evidence_sets"]:
-                gold = set(chain)
-                support_ok = max(support_ok, int(predicted == gold))
-                overlap = len(predicted & gold)
-                candidate_f1 = 2 * overlap / (len(predicted) + len(gold))
-                if candidate_f1 > support_f1:
-                    support_f1 = candidate_f1
-                    support_p = overlap / len(predicted) if predicted else 0
-                    support_r = overlap / len(gold)
+            best, hits, ties = _best_evidence(predicted, question["evidence_sets"], legacy=legacy)
+            if best:
+                support_ok = int(hits == len(predicted) == len(best))
+                support_f1 = 2 * hits / (len(predicted) + len(best))
+                support_p, support_r = hits / len(predicted), hits / len(best)
+                if not legacy:
+                    out.update(selected_evidence_ids=list(best), evidence_tie_count=ties)
         out.update(output_state="answer", answer_correct=int(correct), evidence_exact=support_ok,
                    joint_success=int(correct) * support_ok, substantive_answer=int(not unknown),
                    unanswerable_substantive=int(unknown), evidence_f1=None if unknown else support_f1,
@@ -338,7 +370,7 @@ def _interval(xs):
     return {"lower": quantile(.025), "upper": quantile(.975), "effective_resamples": len(values)}
 
 
-def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetitions=2000, seed=42):
+def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetitions=2000, seed=42, *, legacy=False):
     articles = validate_bank(bank, allow_draft)
     if not model_ids or len(set(model_ids)) != len(model_ids):
         raise ValueError("Explicit unique model IDs are required, including models with no successful outputs")
@@ -356,7 +388,7 @@ def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetition
         for a in articles:
             for q in a["questions"]:
                 r = records.get((model, a["id"], q["id"]), {})
-                g = grade(q, r.get("response"), [p["id"] for p in a["paragraphs"]], r.get("error"), a["language"])
+                g = grade(q, r.get("response"), [p["id"] for p in a["paragraphs"]], r.get("error"), a["language"], legacy=legacy)
                 rows.append({"model_id": model, "article_id": a["id"], "question_id": q["id"],
                              "language": a["language"], "dimension": q["dimension"], "kind": q["kind"], **g})
     summaries = {m: {lang: _summary([r for r in rows if r["model_id"] == m and r["language"] == lang])
@@ -365,7 +397,9 @@ def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetition
         scores = [summaries[m][lang]["grounded_understanding"] for lang in ("zh", "en")]
         summaries[m]["bilingual_equal_weight"] = _mean(scores) if all(x is not None for x in scores) else None
         summaries[m]["bilingual_equal_weight_role"] = "supplemental_custom_grounded_understanding"
-    result = {"grader_version": VERSION, "formal": not allow_draft,
+    result = {"grader_version": LEGACY_VERSION if legacy else VERSION, "formal": not allow_draft and not legacy,
+              "response_policy": "legacy_v2.1_replay" if legacy else "strict_five_fields",
+              "evidence_tiebreak": "first_max" if legacy else "lexicographic_sorted_ids_positive_f1",
               "diagnostic_note": "Draft scores are scorer diagnostics, not a frozen benchmark/model ranking." if allow_draft else "Frozen review records supplied; scorer does not independently authenticate reviewer identity.",
               "evidence_granularity": "paragraph", "failure_policy": "all_planned_items_zero_on_error",
               "confidence_label": "strict_answer_correctness", "summaries": summaries, "rows": rows,
@@ -380,6 +414,8 @@ def evaluate(bank, responses, model_ids, allow_draft=False, bootstrap_repetition
                   "supplemental": ["grounded_understanding", "joint_item_mean_answerable", "bilingual_equal_weight", "balanced_answerability"],
                   "legacy_keys": "preserved for compatibility; grounded_understanding and its legacy confidence intervals are supplemental",
                   "boundary_rates": "execution errors remain in planned denominators; refusal and substantive rates need not sum to one"}}
+    if legacy:
+        result["diagnostic_note"] = "Archived v2.1 replay only. Not eligible for a new formal comparison."
     if not 0 <= bootstrap_repetitions <= 10000:
         raise ValueError("Bootstrap repetitions must be 0..10000")
     rng = random.Random(seed)

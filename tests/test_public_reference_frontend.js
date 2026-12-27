@@ -20,10 +20,12 @@ function element(key) {
 const publicBank = JSON.parse(fs.readFileSync(path.join(root, 'data/annotation/reference-squad2-20261025.json'), 'utf8'));
 publicBank.articles = publicBank.articles.slice(0,1);
 publicBank.id = 'public-test';
+publicBank.bank_sha256 = 'public-hash';
 publicBank.formal_eligible = false;
 const recentBank = {id:'recent-test',schema_version:'reading-bank-v2',bank_version:'recent-test',formal_eligible:false,
   articles:[{id:'recent-a',language:'zh',source_cluster_id:'recent-a',questions:[{id:'q01',prompt:'fixture'}]}]};
 const requests = [];
+let stalePreview = false;
 const sandbox = {
   document: {querySelector: element,querySelectorAll:()=>[],addEventListener:()=>{},hidden:false},
   window: {addEventListener:()=>{},scrollY:0},
@@ -31,6 +33,13 @@ const sandbox = {
   setTimeout:()=>1,clearTimeout:()=>{},URL,
   fetch: async (url, options = {}) => {
     requests.push({url,options});
+    if (url === '/api/v2/runs/preview') {
+      const body = JSON.parse(options.body);
+      const pairs = body.question_pairs || publicBank.articles.flatMap(a =>
+        a.questions.map(q => ({article_id:a.id,question_id:q.id}))).slice(0,body.question_limit);
+      return {ok:true,status:200,json:async()=>({question_pairs:pairs,source_bank_sha256:stalePreview ? 'changed' : publicBank.bank_sha256,
+        selection_sha256:'preview-checksum'})};
+    }
     const payload = url === '/api/v2/banks/public-test' ? {bank:publicBank} :
       url === '/api/v2/banks/recent-test' ? {bank:recentBank} :
       url === '/api/v2/runs' && options.method === 'POST' ? {id:'offline-test-run'} : null;
@@ -42,7 +51,7 @@ const source = fs.readFileSync(path.join(root, 'frontend/app.js'), 'utf8');
 const bootstrap = '  readRoute(); loadData();';
 assert.equal(source.split(bootstrap).length,2,'Expected one app bootstrap');
 vm.runInNewContext(source.replace(bootstrap,
-  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run};'), sandbox);
+  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive};'), sandbox);
 const api = sandbox.__offline, state = api.state;
 
 async function main() {
@@ -114,6 +123,59 @@ async function main() {
   assert.equal(submitted.num_ctx,4096);
   assert.equal(submitted.strict_time,false);
   assert.equal(submitted.allow_draft,true);
+  assert.equal(submitted.expected_selection_sha256,'preview-checksum');
+  assert.equal('question_pairs' in submitted,false);
+  checks++;
+
+  state.route = 'v2experiment';
+  state.loaded = true;
+  const change = (target) => element('#main').listeners.change({target:{dataset:{},...target}});
+  change({id:'v2-exact',checked:true});
+  assert.equal(api.v2CanLaunch(),false);
+  const other = {...article,id:'another-article'};
+  state.bank.articles.push(other);
+  change({dataset:{v2Article:other.id},checked:true});
+  change({id:'v2-picker-article',value:other.id});
+  change({dataset:{v2Question:JSON.stringify([other.id,question.id])},checked:true});
+  assert.match(api.renderV2Experiment(),/another-article \/ /);
+  await api.launchV2Run();
+  const exact = JSON.parse(requests.findLast(r=>r.url==='/api/v2/runs').options.body);
+  assert.deepEqual(exact.question_pairs,[{article_id:other.id,question_id:question.id}]);
+  const posted = requests.filter(r=>r.url==='/api/v2/runs').length;
+  stalePreview = true;
+  await api.launchV2Run();
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
+  stalePreview = false;
+  change({dataset:{v2Question:JSON.stringify([article.id,question.id])},checked:true});
+  element('#main').listeners.input({target:{dataset:{v2Config:'question_limit'},value:'1'}});
+  assert.equal(api.v2CanLaunch(),false);
+  assert.match(element('#v2-selection-warning').textContent,/已选 2 道，超过上限 1/);
+  await api.launchV2Run();
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
+  change({dataset:{v2Article:other.id},checked:false});
+  change({dataset:{v2Article:other.id},checked:true});
+  assert.equal(state.v2Pairs.size,1);
+  assert.equal(api.v2CanLaunch(),true);
+  state.bankId = 'recent-test';
+  await api.loadBank('recent-test');
+  assert.equal(state.v2Pairs.size,0);
+  assert.equal(state.v2Exact,false);
+  checks++;
+
+  const conflict = {run_id:'run-fixture',attempt_id:'attempt-fixture',model_id:'fixture',mode:'no_context',
+    article_id:article.id,question_id:question.id,frozen_question:question,metrics:{answer_correct:0},
+    error:'拒答的unit必须为空',raw_response:'{"abstain":true,"unit":"kg"}',
+    diagnosis:{reference_answerable:true,declared_abstain:true,refusal_conflicts:['unit']}};
+  api.archiveState.data = {archived_at:'2026-10-25',counts:{runs:1,models:1,attempts:1,response_errors:1},
+    evidence_commit:'fixture',runs:{'run-fixture':'fixture.json'},cases:[conflict]};
+  state.routeId = 'answerable-conflicts:attempt-fixture';
+  const diagnosis = api.renderArchive();
+  assert.match(diagnosis,/拒答字段冲突 · 1 条/);
+  assert.match(diagnosis,/题库标为可答/);
+  assert.match(diagnosis,/声明拒答/);
+  assert.match(diagnosis,/unit 非空，模型意图未定/);
+  assert.match(diagnosis,/答案正确性得分 · 0/);
+  assert.match(diagnosis,/无原文条件/);
   checks++;
   console.log(JSON.stringify({offline_checks:checks,network_calls:0,model_calls:0,status:'passed'}));
 }

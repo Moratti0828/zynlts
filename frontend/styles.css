@@ -172,3 +172,7 @@
   .archive-summary {grid-template-columns:1fr 1fr;gap:14px}.archive-summary>div:first-child {grid-column:1/-1}
   .archive-groups>div,.archive-comparison,.archive-select {grid-template-columns:minmax(0,1fr)}
 }
+.v2-plan { margin: 0 0 1rem; }
+.v2-plan summary { cursor: pointer; }
+#v2-plan-list { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; padding-inline-start: 1.8rem; }
+#v2-selection-warning:not(:empty) { margin-bottom: 1rem; font-weight: 600; }

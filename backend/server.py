@@ -531,6 +531,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(experiment_v2.import_bank(body, sys.modules[__name__]), 201)
             if path == "/api/v2/runs":
                 return self.json(experiment_v2.create_run(body, sys.modules[__name__]), 201)
+            if path == "/api/v2/runs/preview":
+                return self.json(experiment_v2.preview_selection(body, sys.modules[__name__]))
             match = re.fullmatch(r"/api/v2/runs/(run-[a-f0-9]{12})/resume", path)
             if match:
                 return self.json(experiment_v2.resume_run(match[1], sys.modules[__name__]))

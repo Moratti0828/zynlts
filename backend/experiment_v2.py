@@ -16,6 +16,7 @@ import time
 import uuid
 
 from . import benchmark_v2 as scorer
+from .question_selection import SELECTION_VERSION, select_articles
 from .token_budget import prepare_budget
 
 PROTOCOL = "reading-experiment-v2"
@@ -26,7 +27,7 @@ SCHEMA = {"type": "object", "properties": {
     "evidence_ids": {"type": "array", "items": {"type": "string"}},
     "confidence": {"type": "number", "minimum": 0, "maximum": 1},
     "abstain": {"type": "boolean"}},
-    "required": ["answer", "unit", "evidence_ids", "confidence", "abstain"],
+    "required": list(scorer.RESPONSE_FIELDS),
     "additionalProperties": False}
 
 
@@ -125,58 +126,69 @@ def budget(model, prompt, config):
     return result
 
 
+def source_bank(body, bridge):
+    identity = body.get("bank_id")
+    bank = banks(bridge).get(identity) if isinstance(identity, str) else None
+    if bank is None:
+        raise ValueError("新版题库不存在")
+    return bank
+
+
+def selection_record(source, articles, body):
+    pairs = [{"article_id": a["id"], "question_id": q["id"]} for a in articles for q in a["questions"]]
+    source_hash = digest(source)
+    return {"version": SELECTION_VERSION,
+            "rule": "question_pairs" if "question_pairs" in body else
+                    "question_ids" if body.get("question_ids") is not None else "article_order",
+            "source_bank_questions": sum(len(a["questions"]) for a in source["articles"]),
+            "source_bank_sha256": source_hash, "selected_questions": len(pairs), "question_pairs": pairs,
+            "selection_sha256": digest([source_hash, pairs])}
+
+
+def preview_selection(body, bridge):
+    source = source_bank(body, bridge)
+    return selection_record(source, select_articles(source, body), body)
+
+
 def create_run(body, bridge):
     identity = body.get("bank_id")
-    available = banks(bridge)
-    if identity not in available:
-        raise ValueError("新版题库不存在")
-    bank = copy.deepcopy(available[identity])
+    source = source_bank(body, bridge)
     allow_draft = body.get("allow_draft", False)
     strict_time, strict_budget = body.get("strict_time", True), body.get("strict_budget", not allow_draft)
     if any(type(x) is not bool for x in (allow_draft, strict_time, strict_budget)):
         raise ValueError("草稿、时间与预算开关必须为布尔值")
     if not allow_draft and (not strict_time or not strict_budget):
         raise ValueError("正式运行必须启用固定模型时间检查及真实token预算")
-    if bank.get("annotation_origin") == "external_public_benchmark":
+    if source.get("annotation_origin") == "external_public_benchmark":
         if not allow_draft or strict_time:
             raise ValueError("公开历史参考集需开发模式并关闭时间门槛；不能当作时间隔离或正式隐藏测试")
-    scorer.validate_bank(bank, allow_draft)
+    scorer.validate_bank(source, allow_draft)
     mids = body.get("model_ids", [])
-    aids = body.get("article_ids", [a["id"] for a in bank["articles"]])
-    if (not isinstance(mids, list) or not 1 <= len(mids) <= 16 or not all(isinstance(m, str) for m in mids) or len(set(mids)) != len(mids) or
-            not isinstance(aids, list) or not aids or not all(isinstance(a, str) for a in aids) or len(set(aids)) != len(aids)):
-        raise ValueError("请选择1至16个不重复模型及有效文章")
-    index = {a["id"]: a for a in bank["articles"]}
-    if any(a not in index for a in aids):
-        raise ValueError("文章不属于所选新版题库")
-    selected = [copy.deepcopy(index[a]) for a in aids]
+    if not isinstance(mids, list) or not 1 <= len(mids) <= 16 or not all(isinstance(m, str) for m in mids) or len(set(mids)) != len(mids):
+        raise ValueError("请选择1至16个不重复模型")
+    selected = select_articles(source, body)
+    selection = selection_record(source, selected, body)
+    if "expected_selection_sha256" in body and body["expected_selection_sha256"] != selection["selection_sha256"]:
+        raise ValueError("选题清单与预览不一致，请重新核对")
+    bank = {**source, "articles": selected}
+    aids = body.get("article_ids", [a["id"] for a in source["articles"]])
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
-    for article in selected:
+    # Retain the date gate over the requested article scope for existing callers.
+    scope = set(aids) if "question_pairs" not in body else {a["id"] for a in selected}
+    for article in source["articles"]:
+        if article["id"] not in scope:
+            continue
         if bridge.iso_date(article.get("published_at")) > today:
             raise ValueError("文章发布日期不能是未来日期")
-    qids = body.get("question_ids")
-    if qids is not None:
-        known = {q["id"] for a in selected for q in a["questions"]}
-        if not isinstance(qids, list) or not qids or not all(isinstance(q, str) for q in qids) or len(set(qids)) != len(qids) or any(q not in known for q in qids):
-            raise ValueError("题目清单无效")
-        for a in selected:
-            a["questions"] = [q for q in a["questions"] if q["id"] in qids]
-        selected = [a for a in selected if a["questions"]]
-    count = sum(len(a["questions"]) for a in selected)
-    limit = body.get("question_limit", count)
+    limit = body.get("question_limit", selection["selected_questions"])
     maxt, temp, repetitions = body.get("max_tokens", 512), body.get("temperature", 0), body.get("bootstrap_repetitions", 200)
-    if (type(limit) is not int or not 1 <= limit <= 5000 or type(maxt) is not int or not 64 <= maxt <= 2048 or
+    if (type(maxt) is not int or not 64 <= maxt <= 2048 or
             type(temp) not in (float, int) or not math.isfinite(temp) or not 0 <= temp <= 1 or
             type(repetitions) is not int or not 0 <= repetitions <= 10000):
         raise ValueError("参数范围：题数1—5000，输出64—2048，temperature0—1，bootstrap0—10000")
     num_ctx = body.get("num_ctx", 8192)
     if type(num_ctx) is not int or not 1024 <= num_ctx <= 8192:
         raise ValueError("上下文窗口必须为1024至8192之间的整数；不能静默扩展或截断")
-    remaining = limit
-    for a in selected:
-        a["questions"] = a["questions"][:remaining]
-        remaining -= len(a["questions"])
-    bank["articles"] = [a for a in selected if a["questions"]]
     scorer.validate_bank(bank, allow_draft)
     mode = body.get("mode", "with_context")
     if mode not in {"with_context", "no_context"}:
@@ -203,6 +215,9 @@ def create_run(body, bridge):
         "bootstrap_repetitions": repetitions, "prompt_version": PROMPT_VERSION,
         "grader_version": scorer.VERSION, "runner_version": RUNNER_VERSION, "output_schema": SCHEMA,
         "retry_policy": "completed_results_not_retried;resume_only_unfinished;unknown_inflight_may_repeat_with_attempt_log"}
+    for field in ("question_ids", "question_pairs"):
+        if body.get(field) is not None:
+            config[field] = body[field]
     plan = []
     for m in models:
         for a in bank["articles"]:
@@ -214,9 +229,8 @@ def create_run(body, bridge):
         "created_at": bridge.now(), "config": config, "formal": not allow_draft,
         "progress": {"done": 0, "total": len(plan)}, "summary": [], "results": [], "plan": plan, "attempts": [],
         "snapshots": {"models": models, "bank": bank, "bank_sha256": digest(bank),
-                      "source_bank_sha256": digest(available[identity]), "output_schema": SCHEMA},
-        "selection": {"source_bank_questions": sum(len(a["questions"]) for a in available[identity]["articles"]),
-                      "selected_questions": sum(len(a["questions"]) for a in bank["articles"])},
+                      "source_bank_sha256": selection["source_bank_sha256"], "output_schema": SCHEMA},
+        "selection": selection,
         "cancel_requested": False, "methodology_note": "AI草稿不能当正式排名。时间隔离与固定digest不证明零污染。"}
     refresh(run, 0)
     with bridge.LOCK:
@@ -235,21 +249,8 @@ def parse_response(raw):
         value = json.loads(text)
     except json.JSONDecodeError:
         raise ValueError("模型未返回有效JSON，原始响应保留并计失败") from None
-    if not isinstance(value, dict) or not isinstance(value.get("answer"), str) or type(value.get("abstain")) is not bool:
-        raise ValueError("响应缺少有效answer/abstain")
-    if set(value) != set(SCHEMA["required"]):
-        raise ValueError("响应必须包含且仅包含已声明的五个JSON字段")
-    ids = value.get("evidence_ids")
-    if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids) or len(set(ids)) != len(ids):
-        raise ValueError("evidence_ids必须为不重复的字符串数组")
-    conf = value.get("confidence")
-    if type(conf) not in (int, float) or not math.isfinite(conf) or not 0 <= conf <= 1:
-        raise ValueError("confidence必须为0至1有限数字")
-    if not isinstance(value.get("unit", ""), str):
-        raise ValueError("unit必须是字符串")
-    if value["abstain"] and value["unit"].strip():
-        raise ValueError("拒答的unit必须为空")
-    return {k: value.get(k, "" if k == "unit" else None) for k in ("answer", "unit", "evidence_ids", "confidence", "abstain")}
+    scorer.validate_response(value)
+    return {k: value[k] for k in scorer.RESPONSE_FIELDS}
 
 
 def call_model(model, prompt, record, config, bridge):

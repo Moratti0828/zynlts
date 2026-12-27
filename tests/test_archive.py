@@ -10,6 +10,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_refusal_diagnosis_partitions_errors_without_changing_scores(self):
+        cases = response_errors(ROOT)["cases"]
+        conflicts = [row for row in cases if row["diagnosis"]["refusal_conflicts"]]
+        self.assertEqual(Counter(row["diagnosis"]["reference_answerable"] for row in conflicts),
+                         {True: 74, False: 132})
+        for row in conflicts:
+            raw = json.loads(row["raw_response"])
+            self.assertIs(row["diagnosis"]["declared_abstain"], True)
+            self.assertEqual(row["diagnosis"]["refusal_conflicts"],
+                             [field for field in ("answer", "unit", "evidence_ids") if raw[field]])
+            self.assertEqual(row["metrics"]["answer_correct"], 0)
+        self.assertEqual(Counter(row["diagnosis"]["declared_abstain"] for row in cases),
+                         {True: 206, False: 9, None: 3})
+
     def test_october_cases_match_original_runs(self):
         archive = response_errors(ROOT)
         self.assertEqual(archive["counts"]["attempts"], 1862)

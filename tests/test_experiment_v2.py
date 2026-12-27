@@ -129,6 +129,84 @@ class ExperimentV2Contract(unittest.TestCase):
         self.assertEqual(run["evaluation"]["summaries"]["m"]["en"]["by_question_kind"]["short"]["planned_questions"], 800)
         self.assertEqual(run["evaluation"]["summaries"]["m"]["en"]["primary_metrics"]["short_em"], 0)
 
+    def add_second_article(self):
+        article = copy.deepcopy(self.article)
+        article["id"] = "other"
+        article["paragraphs"][0]["id"] = "other:p001"
+        article["questions"][0]["evidence_sets"] = [["other:p001"]]
+        self.bank["articles"].append(article)
+
+    def test_explicit_question_conflict_is_atomic_in_both_orders(self):
+        self.add_second_article()
+        existing = self.create(question_limit=1)
+        before = server.get("run", existing)
+        with patch.object(runner, "banks", return_value={"draft": self.bank}), \
+             patch.object(server, "model_status") as status, patch.object(server, "QUEUE") as queue:
+            for ids in (["q1", "q2"], ["q2", "q1"]):
+                with self.subTest(ids=ids), self.assertRaisesRegex(ValueError, "4.*2"):
+                    runner.create_run({"bank_id": "draft", "allow_draft": True, "model_ids": ["m"],
+                                       "question_ids": ids, "question_limit": 2}, server)
+            status.assert_not_called()
+            queue.submit.assert_not_called()
+        self.assertEqual(server.all_objects("run"), [before])
+
+    def test_exact_pair_preview_execution_and_export_match(self):
+        self.add_second_article()
+        pairs = [{"article_id": "other", "question_id": "q1"}]
+        body = {"bank_id": "draft", "question_pairs": pairs, "question_limit": 1}
+        with patch.object(runner, "banks", return_value={"draft": self.bank}):
+            preview = runner.preview_selection(body, server)
+        self.assertEqual(preview["question_pairs"], pairs)
+        self.assertEqual(server.all_objects("run"), [])
+        with self.assertRaisesRegex(ValueError, "预览"):
+            self.create(**body, expected_selection_sha256="stale")
+        identity = self.create(**body, expected_selection_sha256=preview["selection_sha256"])
+        raw = '{"answer":"SECRET_GOLD","unit":"","evidence_ids":["other:p001"],"confidence":1,"abstain":false}'
+        with patch.object(server, "model_status", return_value=self.model), \
+             patch.object(runner, "prepare_budget", return_value=self.preflight), \
+             patch.object(runner, "call_model", return_value=(raw, {})) as call:
+            runner.execute_run(identity, server)
+        run = server.get("run", identity)
+        self.assertEqual(call.call_count, 1)
+        self.assertEqual(run["status"], "completed")
+        exported = json.loads(runner.export_run(run, "json")[0])
+        self.assertEqual(exported["selection"], preview)
+        self.assertEqual(exported["config"]["question_pairs"], pairs)
+        for rows in (exported["results"], exported["plan"]):
+            self.assertEqual([{k: row[k] for k in pairs[0]} for row in rows], pairs)
+
+    def test_shared_question_ids_expand_within_scope_and_keep_article_order(self):
+        self.add_second_article()
+        run = server.get("run", self.create(article_ids=["other", "article"], question_ids=["q1"], question_limit=2))
+        self.assertEqual([(p["article_id"], p["question_id"]) for p in run["plan"]], [("other", "q1"), ("article", "q1")])
+        self.assertEqual(run["config"]["question_ids"], ["q1"])
+
+    def test_invalid_pair_lists_never_fall_back_to_all_questions(self):
+        pair = {"article_id": "article", "question_id": "q1"}
+        self.add_second_article()
+        bad = [{"question_pairs": value} for value in ([], None, [pair, pair], ["q1"], [{}],
+            [{**pair, "question_id": "missing"}], [{**pair, "article_id": ["article"]}])]
+        bad.extend([{"question_pairs": [pair], "question_ids": ["q1"]},
+                    {"question_pairs": [pair], "article_ids": ["other"]},
+                    {"question_pairs": [pair, {**pair, "article_id": "other"}], "question_limit": 1}])
+        for options in bad:
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.create(**options)
+        self.assertEqual(server.all_objects("run"), [])
+
+    def test_actual_development_bank_rejects_three_of_two_in_either_order(self):
+        self.bank = json.loads((server.ROOT / "data/annotation/dev-collection40-20261025.json").read_bytes())
+        articles = [a["id"] for a in self.bank["articles"][:2]]
+        for ids in (["q01", "q02", "q03"], ["q03", "q02", "q01"]):
+            with self.subTest(ids=ids), self.assertRaisesRegex(ValueError, "3.*2"):
+                self.create(article_ids=articles[:1], question_ids=ids, question_limit=2)
+        self.assertEqual(server.all_objects("run"), [])
+        same_id = self.create(article_ids=articles, question_ids=["q01"], question_limit=2)
+        self.assertEqual([p["article_id"] for p in server.get("run", same_id)["plan"]], articles)
+        exact = self.create(question_pairs=[{"article_id": articles[1], "question_id": "q01"}])
+        self.assertEqual([(p["article_id"], p["question_id"]) for p in server.get("run", exact)["plan"]],
+                         [(articles[1], "q01")])
+
     def test_cancel_and_resume_only_unfinished_keep_failure_denominator(self):
         identity = self.create()
         first = '{"answer":"SECRET_GOLD","unit":"","evidence_ids":["article:p001"],"confidence":1,"abstain":false}'
@@ -144,6 +222,9 @@ class ExperimentV2Contract(unittest.TestCase):
         stopped = server.get("run", identity)
         self.assertEqual(stopped["status"], "cancelled")
         self.assertEqual(len(stopped["results"]), 1)
+        # Pre-selection-v2 runs contain only aggregate counts and the frozen plan.
+        stopped["selection"] = {"source_bank_questions": 2, "selected_questions": 2}
+        server.put("run", identity, stopped)
         with patch.object(server, "QUEUE", Mock()):
             self.assertEqual(runner.resume_run(identity, server)["remaining"], 1)
         refusal = '{"answer":"","unit":"","evidence_ids":[],"confidence":1,"abstain":true}'

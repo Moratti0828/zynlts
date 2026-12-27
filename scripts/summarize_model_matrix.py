@@ -30,7 +30,7 @@ if str(ROOT) not in sys.path:
 
 from backend import benchmark_v2 as scorer
 from backend import experiment_v2 as runner
-from scripts.run_model_matrix import SCHEMA, assert_run_identity, digest, selection
+from scripts.run_model_matrix import SCHEMA, assert_run_identity, digest, frozen_selection
 
 ANALYSIS_VERSION = "reading-matrix-analysis-v1.1-runner-compat-20261025"
 READ_ONLY_RUNNER_VERSIONS = {"reading-runner-v2.1-attempt-log-20261013", "reading-runner-v2.2-context-reference-20261024"}
@@ -126,6 +126,9 @@ def check_csv(path: Path, run: dict) -> None:
 
 
 def checked_rows(run: dict) -> list[dict]:
+    version = run["config"].get("grader_version")
+    if version not in (scorer.VERSION, scorer.LEGACY_VERSION):
+        raise IntegrityError("Unrecognized archived grader version")
     articles = {a["id"]: a for a in run["snapshots"]["bank"]["articles"]}
     records = {(r["article_id"], r["question_id"]): r for r in run.get("results", [])}
     attempts = run.get("attempts", [])
@@ -171,7 +174,7 @@ def checked_rows(run: dict) -> list[dict]:
                     budget.get("reserved_margin_tokens", 512) > run["config"]["num_ctx"] and not row.get("error")):
                 raise IntegrityError("Successful result exceeded context budget")
         metrics = scorer.grade(question, row.get("response"), [p["id"] for p in article["paragraphs"]],
-                               error=row.get("error"), language=article["language"])
+                               error=row.get("error"), language=article["language"], legacy=version == scorer.LEGACY_VERSION)
         if run["config"]["mode"] == "no_context":
             metrics = runner._no_evidence_view(metrics)
         if recorded and row.get("metrics") != metrics:
@@ -215,9 +218,9 @@ def inventory(matrix_dirs: list[Path], expected_models: list[str] | None = None,
             raise IntegrityError("Mixed source banks (pilot16 and main160 cannot be combined)")
         common_source, common_bank = source_hash, source
         versions = manifest.get("versions") or manifest.get("expected_versions")
-        expected_versions = {"grader_version": scorer.VERSION, "prompt_version": runner.PROMPT_VERSION}
-        if (not versions or set(versions) != {*expected_versions, "runner_version"}
-                or any(versions.get(k) != v for k, v in expected_versions.items())
+        if (not versions or set(versions) != {"grader_version", "prompt_version", "runner_version"}
+                or versions.get("prompt_version") != runner.PROMPT_VERSION
+                or versions.get("grader_version") not in (scorer.VERSION, scorer.LEGACY_VERSION)
                 or versions.get("runner_version") not in READ_ONLY_RUNNER_VERSIONS
                 or (common_versions is not None and versions != common_versions)):
             raise IntegrityError("Runner/prompt/grader version mismatch; archived outputs cannot be silently rescored")
@@ -225,7 +228,7 @@ def inventory(matrix_dirs: list[Path], expected_models: list[str] | None = None,
         spec = manifest["specification"]
         if set(manifest["models"]) != set(spec["models"]) or not set(spec["modes"]) <= {"with_context", "no_context"}:
             raise IntegrityError("Frozen models/modes contradict matrix specification")
-        selected = selection(source, spec.get("article_ids"), spec.get("question_ids"), spec.get("limit"))
+        selected = frozen_selection(source, manifest)
         if selected != manifest["selection"]:
             raise IntegrityError("Selection does not match frozen specification/source bank")
         if len({(p["article_id"], p["question_id"]) for p in selected}) != len(selected):

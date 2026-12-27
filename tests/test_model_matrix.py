@@ -54,7 +54,8 @@ class FakeApi:
         self.source_hash_changed = False
 
     def make_run(self, body):
-        items = matrix.selection(self.bank, body.get("article_ids"), body.get("question_ids"), body.get("question_limit"))
+        items = matrix.selection(self.bank, body.get("article_ids"), body.get("question_ids"), body.get("question_limit"),
+                                 body.get("question_pairs"))
         bank = analysis.selected_bank(self.bank, items)
         identity = "run-" + f"{len(self.runs) + 1:012x}"
         config = {**copy.deepcopy(body), "article_ids": body.get("article_ids", [a["id"] for a in self.bank["articles"]]),
@@ -104,6 +105,9 @@ class FakeApi:
             return {"models": [copy.deepcopy(self.model)]}
         if path == "/api/v2/banks/test-bank":
             return experiment.bank_info("test-bank", self.bank)
+        if path == "/api/v2/runs/preview":
+            articles = experiment.select_articles(self.bank, body)
+            return experiment.selection_record(self.bank, articles, body)
         if path == "/api/v2/runs":
             run = self.make_run(body)
             self.runs[run["id"]] = run
@@ -189,6 +193,30 @@ class MatrixRecoveryTests(unittest.TestCase):
         self.assertNotIn("question_ids", run["config"])
         self.assertEqual(len(run["plan"]), 4)
         self.assertEqual({p["question_id"] for p in run["plan"]}, {"q01", "q02"})
+
+    def test_exact_pairs_round_trip_cli_manifest_execution_and_readback(self):
+        args = matrix.parser().parse_args(["--models", "m", "--bank", "test-bank", "--modes", "with_context",
+            "--output-dir", str(self.path), "--question-pair", "article-en", "q01",
+            "--question-pair", "article-zh", "q03"])
+        manifest = run_quietly(args, self.api)
+        expected = [("article-zh", "q03"), ("article-en", "q01")]
+        self.assertEqual([(p["article_id"], p["question_id"]) for p in manifest["selection"]], expected)
+        self.assertEqual(matrix.frozen_selection(self.api.bank, manifest), manifest["selection"])
+        self.assertEqual(self.api.calls[("POST", "/api/v2/runs/preview")], 1)
+        job = manifest["jobs"][0]
+        self.assertTrue(job["complete"])
+        self.assertEqual(job["request"]["question_pairs"], manifest["specification"]["question_pairs"])
+
+    def test_new_matrix_rejects_truncated_explicit_plan_but_archived_plan_replays(self):
+        args = arguments(self.path)
+        args.question_ids, args.limit = ["q01", "q02"], 2
+        with self.assertRaisesRegex(ValueError, "4.*2"):
+            run_quietly(args, self.api)
+        self.assertFalse((self.path / "manifest.json").exists())
+        self.assertEqual(self.api.calls[("POST", "/api/v2/runs")], 0)
+        old = {"specification": {"question_ids": args.question_ids, "limit": 2}}
+        self.assertEqual([(p["article_id"], p["question_id"]) for p in matrix.frozen_selection(self.api.bank, old)],
+                         [("article-zh", "q01"), ("article-zh", "q02")])
 
     def test_explicit_context_and_reference_switch_are_frozen_before_post(self):
         self.api.bank["annotation_origin"] = "external_public_benchmark"

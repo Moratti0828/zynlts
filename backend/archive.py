@@ -6,6 +6,24 @@ from pathlib import Path, PureWindowsPath
 EVIDENCE_COMMIT = "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a"
 
 
+def case_diagnosis(row):
+    try:
+        raw = json.loads(row["raw_response"])
+    except (ValueError, TypeError):
+        raw = None
+    flag = raw.get("abstain") if isinstance(raw, dict) else None
+    conflicts = []
+    if flag is True:
+        for field in ("answer", "unit", "evidence_ids"):
+            value = raw.get(field)
+            if isinstance(value, str):
+                value = value.strip()
+            if value:
+                conflicts.append(field)
+    return {"reference_answerable": row["frozen_question"]["kind"] != "unanswerable",
+            "declared_abstain": flag if type(flag) is bool else None, "refusal_conflicts": conflicts}
+
+
 def response_errors(root: Path) -> dict:
     bundle = root / "output" / "analysis-expansion-20261025"
     manifest = json.loads((bundle / "bundle-manifest.json").read_bytes())
@@ -31,5 +49,6 @@ def response_errors(root: Path) -> dict:
     return {
         "archived_at": manifest["created_at"], "evidence_commit": EVIDENCE_COMMIT,
         "grader_version": metadata["versions"]["grader_version"], "counts": counts,
-        "runs": {row["run_id"]: run_paths[row["run_id"]] for row in rows}, "cases": rows,
+        "runs": {row["run_id"]: run_paths[row["run_id"]] for row in rows},
+        "cases": [{**row, "diagnosis": case_diagnosis(row)} for row in rows],
     }

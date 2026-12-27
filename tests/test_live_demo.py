@@ -170,11 +170,13 @@ class LiveDemoContract(unittest.TestCase):
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
         base = "http://127.0.0.1:" + str(httpd.server_port)
+        # Keep loopback requests inside this test, even on hosts with a system proxy.
+        local_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
         def call(path, body=None, **headers):
             request = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
                                              headers={"Content-Type": "application/json", **headers})
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with local_http.open(request, timeout=10) as response:
                 return response.status, json.load(response)
 
         try:
@@ -197,6 +199,15 @@ class LiveDemoContract(unittest.TestCase):
                 self.assertEqual(retried["id"], created["id"])
                 _, standard = call("/api/v2/runs/" + created["id"], **headers)
                 self.assertEqual(standard["progress"]["total"], 3)
+                item = standard["plan"][1]
+                pair = {key: item[key] for key in ("article_id", "question_id")}
+                body = {"bank_id": standard["config"]["bank_id"], "question_pairs": [pair]}
+                code, preview = call("/api/v2/runs/preview", body, **headers)
+                self.assertEqual((code, preview["question_pairs"]), (200, [pair]))
+                self.assertEqual(len(server.all_objects("run")), 1)
+                body.update(allow_draft=True, model_ids=[self.model["id"]], expected_selection_sha256=preview["selection_sha256"])
+                _, exact = call("/api/v2/runs", body, **headers)
+                self.assertEqual(exact["planned_requests"], 1)
         finally:
             httpd.shutdown()
             httpd.server_close()

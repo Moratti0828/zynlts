@@ -20,6 +20,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.question_selection import SELECTION_VERSION, select_articles
+
 SCHEMA = "reading-model-matrix-v1"
 ACTIVE = {"queued", "running"}
 RESUMABLE = {"interrupted", "cancelled", "failed"}
@@ -75,25 +79,35 @@ class Api:
 
 
 def selection(bank: dict, article_ids: list[str] | None, question_ids: list[str] | None,
-              limit: int | None) -> list[dict]:
-    articles = bank["articles"]
-    known_articles = {a["id"] for a in articles}
-    if article_ids and (len(set(article_ids)) != len(article_ids) or set(article_ids) - known_articles):
-        raise ValueError("Unknown or duplicate --article-ids")
-    by_id = {a["id"]: a for a in articles}
-    selected = [by_id[aid] for aid in article_ids] if article_ids else articles
-    known_questions = {q["id"] for a in selected for q in a["questions"]}
-    if question_ids and (len(set(question_ids)) != len(question_ids) or set(question_ids) - known_questions):
-        raise ValueError("Unknown or duplicate --question-ids")
+              limit: int | None, question_pairs: list[dict] | None = None) -> list[dict]:
+    filters = {"article_ids": article_ids, "question_ids": question_ids,
+               "question_pairs": question_pairs, "question_limit": limit}
+    selected = select_articles(bank, {key: value for key, value in filters.items() if value is not None})
     items = [{"article_id": a["id"], "question_id": q["id"], "language": a["language"],
               "kind": q["kind"], "source_cluster_id": a["source_cluster_id"]}
-             for a in selected for q in a["questions"] if not question_ids or q["id"] in question_ids]
-    if limit is not None and not 1 <= limit <= len(items):
+             for a in selected for q in a["questions"]]
+    if limit is not None and limit > len(items):
         raise ValueError(f"--limit must be 1..{len(items)}; refusing a silent smaller plan")
-    items = items[:limit] if limit is not None else items
-    if not items:
-        raise ValueError("Selection contains no questions")
     return items
+
+
+def frozen_selection(bank: dict, manifest: dict) -> list[dict]:
+    spec = manifest["specification"]
+    limit = spec.get("limit")
+    version = manifest.get("selection_version")
+    if version is None and spec.get("question_ids") and limit is not None:
+        # Historical manifests applied the limit after expanding shared IDs.
+        items = selection(bank, spec.get("article_ids"), spec["question_ids"], None)
+        if type(limit) is not int or not 1 <= limit <= len(items):
+            raise ValueError("Invalid archived question limit")
+        return items[:limit]
+    if version not in (None, SELECTION_VERSION):
+        raise ValueError("Unknown frozen selection version")
+    return selection(bank, spec.get("article_ids"), spec.get("question_ids"), limit, spec.get("question_pairs"))
+
+
+def requested_pairs(args):
+    return [{"article_id": aid, "question_id": qid} for aid, qid in args.question_pair]
 
 
 def strict_budget_for(model: dict, policy: str, certified_ids: list[str]) -> bool:
@@ -117,6 +131,8 @@ def expected_request(args: argparse.Namespace, model_id: str, mode: str, strict_
         body["article_ids"] = args.article_ids
     if args.question_ids:
         body["question_ids"] = args.question_ids
+    if args.question_pair:
+        body["question_pairs"] = requested_pairs(args)
     if args.limit is not None:
         body["question_limit"] = args.limit
     return body
@@ -141,10 +157,8 @@ def assert_run_identity(run: dict, job: dict, manifest: dict) -> None:
     if run.get("protocol") != "reading-experiment-v2":
         raise ValueError("Wrong run protocol")
     for key, value in job["request"].items():
-        # The platform records the question-ID subset in its immutable bank and
-        # plan, rather than duplicating it in config. Validate it below against
-        # the explicit client selection, including every (article, question).
-        if key == "question_ids":
+        # Older exports only freeze the bare-ID filter in their bank and plan.
+        if key == "question_ids" and key not in config:
             continue
         if config.get(key) != value:
             raise ValueError(f"Frozen run config mismatch: {key}")
@@ -155,9 +169,10 @@ def assert_run_identity(run: dict, job: dict, manifest: dict) -> None:
         raise ValueError("Source bank changed; use a new matrix output directory")
     if digest(snapshots["bank"]) != snapshots["bank_sha256"]:
         raise ValueError("Selected bank snapshot hash mismatch")
-    expected = {(job["model_id"], p["article_id"], p["question_id"]) for p in manifest["selection"]}
+    ordered = [(job["model_id"], p["article_id"], p["question_id"]) for p in manifest["selection"]]
+    expected = set(ordered)
     actual = [(p["model_id"], p["article_id"], p["question_id"]) for p in run["plan"]]
-    if len(actual) != len(set(actual)) or set(actual) != expected:
+    if actual != ordered or len(expected) != len(ordered):
         raise ValueError("Platform plan differs from the explicit client selection")
     models = snapshots["models"]
     frozen_model = manifest["models"][job["model_id"]]
@@ -262,6 +277,14 @@ def drive_job(api: Api, manifest: dict, job: dict, args: argparse.Namespace, sav
     if job.get("run_id") is None:
         if job.get("status") in {"creating", "creation_unknown"}:
             raise RuntimeError(f"Creation outcome unknown for {job['key']}; use --reconcile {job['key']}=run-ID")
+        request = job["request"]
+        if "question_pairs" in request:
+            preview = api.request("/api/v2/runs/preview", request)
+            pairs = [{"article_id": p["article_id"], "question_id": p["question_id"]} for p in manifest["selection"]]
+            checksum = digest([manifest["source_bank_sha256"], pairs])
+            if preview.get("selection_sha256") != checksum or preview.get("question_pairs") != pairs:
+                raise ValueError("Server selection differs from the frozen matrix; creation stopped")
+            request = {**request, "expected_selection_sha256": checksum}
         job.update(status="creating", creation_attempted_at=now())
         save()  # Intent is durable BEFORE the non-idempotent HTTP POST.
         print(json.dumps({"creating": job["key"], "request": job["request"],
@@ -269,7 +292,7 @@ def drive_job(api: Api, manifest: dict, job: dict, args: argparse.Namespace, sav
                           "model_digest": manifest["models"][job["model_id"]].get("digest"),
                           "expected_versions": manifest.get("expected_versions")}, ensure_ascii=False), flush=True)
         try:
-            created = api.request("/api/v2/runs", job["request"])
+            created = api.request("/api/v2/runs", request)
             if not re.fullmatch(r"run-[a-f0-9]{12}", str(created.get("id", ""))):
                 raise ApiError("Creation returned no valid run ID")
             job.update(run_id=created["id"], status="created", created_at=now())
@@ -340,9 +363,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--bank", required=True)
     p.add_argument("--modes", nargs="+", choices=["with_context", "no_context"], default=["with_context", "no_context"])
     p.add_argument("--output-dir", type=Path, required=True)
-    p.add_argument("--limit", type=int, help="Explicit first N selected bank-order questions; never an automatic cap")
+    p.add_argument("--limit", type=int, help="First N questions in automatic mode; explicit selections must match N")
     p.add_argument("--article-ids", nargs="+")
-    p.add_argument("--question-ids", nargs="+", help="These IDs in every selected article, following bank order")
+    questions = p.add_mutually_exclusive_group()
+    questions.add_argument("--question-ids", nargs="+", help="These IDs in every selected article, following bank order")
+    questions.add_argument("--question-pair", nargs=2, action="append", metavar=("ARTICLE_ID", "QUESTION_ID"),
+                           help="Select one question in one article. Repeat for additional questions.")
     p.add_argument("--strict-budget", choices=["auto", "true", "false"], default="auto")
     p.add_argument("--strict-time", choices=["true", "false"], default="true", help="False only for explicitly labelled historical reference/diagnostic runs")
     p.add_argument("--num-ctx", type=int, default=8192, help="Explicit window within model native limit; Yi1.5 6B uses 4096")
@@ -374,6 +400,8 @@ def run_matrix(args: argparse.Namespace, api: Api | None = None) -> dict:
     path = args.output_dir / "manifest.json"
     spec = {k: getattr(args, k) for k in ("bank", "models", "modes", "limit", "article_ids", "question_ids",
             "strict_budget", "strict_budget_models", "bootstrap_repetitions", "strict_time", "num_ctx")}
+    if args.question_pair:
+        spec["question_pairs"] = requested_pairs(args)
     manifest: dict
     if path.exists():
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -394,8 +422,8 @@ def run_matrix(args: argparse.Namespace, api: Api | None = None) -> dict:
                 raise ValueError(f"Model {mid} native context is smaller than --num-ctx")
         if set(args.strict_budget_models) - set(args.models):
             raise ValueError("--strict-budget-models contains an unselected model")
-        items = selection(bank, args.article_ids, args.question_ids, args.limit)
-        manifest = {"schema_version": SCHEMA, "created_at": now(), "specification": spec,
+        items = selection(bank, args.article_ids, args.question_ids, args.limit, spec.get("question_pairs"))
+        manifest = {"schema_version": SCHEMA, "selection_version": SELECTION_VERSION, "created_at": now(), "specification": spec,
             "source_bank_sha256": bank["bank_sha256"], "source_bank_operator_snapshot": bank,
             "expected_versions": client_versions(),
             "health_at_preflight": health, "selection": items, "selection_sha256": digest(items),
