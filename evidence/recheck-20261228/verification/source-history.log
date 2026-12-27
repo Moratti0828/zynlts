@@ -1,0 +1,302 @@
+{
+  "status": "INVENTORIED",
+  "cutoff": "81d36b441e18eb4e1692519b812b5823b8f12ec7",
+  "first_parent_commits": 37,
+  "first_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "first_committer_date": "2026-11-17T15:19:05+08:00",
+  "reports": [
+    {
+      "report": "output/delivery-manifest.json",
+      "declared_date": "2026-10-11T10:36:44.312889+08:00",
+      "first_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+      "committer_date": "2026-11-17T15:19:05+08:00",
+      "report_blob": "8d96bfa177f3b8d289957a9fc485dccb3add7460",
+      "declared_git_head": null,
+      "recorded_status": null,
+      "sources": {
+        "total": 109,
+        "exact": 94,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {
+          "backend/__init__.py": "different_bytes",
+          "backend/server.py": "different_bytes",
+          "frontend/app.js": "different_bytes",
+          "frontend/index.html": "different_bytes",
+          "frontend/styles.css": "different_bytes",
+          "deploy/model-manifest-local.json": "absent_at_snapshot",
+          "deploy/start-isolated-app.sh": "different_bytes",
+          "docs/metrics-and-methodology.md": "different_bytes",
+          "docs/specification.md": "different_bytes",
+          "docs/verification.md": "different_bytes",
+          "README.md": "different_bytes",
+          "start.ps1": "different_bytes",
+          "start.sh": "different_bytes",
+          "connect-server.ps1": "different_bytes",
+          ".gitignore": "different_bytes"
+        }
+      },
+      "logs": {
+        "total": 0,
+        "exact": 0,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "output/platform-v2-verification-20261013.json",
+      "declared_date": "2026-10-13",
+      "first_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+      "committer_date": "2026-11-17T15:19:05+08:00",
+      "report_blob": "a2604a3bbb4f153a46f224ceaa69669fa17ef287",
+      "declared_git_head": null,
+      "recorded_status": null,
+      "sources": {
+        "total": 16,
+        "exact": 11,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {
+          "backend/experiment_v2.py": "different_bytes",
+          "backend/benchmark_v2.py": "different_bytes",
+          "backend/server.py": "different_bytes",
+          "frontend/app.js": "different_bytes",
+          "frontend/styles.css": "different_bytes"
+        }
+      },
+      "logs": {
+        "total": 0,
+        "exact": 0,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "output/delivery-20261020.json",
+      "declared_date": "2026-10-20",
+      "first_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+      "committer_date": "2026-11-17T15:19:05+08:00",
+      "report_blob": "e399eaa2389d31c40a3e677b83f1f8c69cbcbd82",
+      "declared_git_head": null,
+      "recorded_status": null,
+      "sources": {
+        "total": 12,
+        "exact": 12,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 0,
+        "exact": 0,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "output/delivery-expansion-20261025.json",
+      "declared_date": "2026-10-25",
+      "first_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+      "committer_date": "2026-11-17T15:19:05+08:00",
+      "report_blob": "04dbb3bb675abc2edfc91478db6c128f42abf5a4",
+      "declared_git_head": null,
+      "recorded_status": null,
+      "sources": {
+        "total": 87,
+        "exact": 87,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 0,
+        "exact": 0,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/course-20261117/verification/verification.json",
+      "declared_date": "2026-11-17T06:58:30.259768+00:00",
+      "first_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+      "committer_date": "2026-11-17T15:19:05+08:00",
+      "report_blob": "8191f37696154b70d6e28a74ece1709e58ac8220",
+      "declared_git_head": null,
+      "recorded_status": "PASS",
+      "sources": {
+        "total": 77,
+        "exact": 77,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 4,
+        "exact": 4,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/rubric-20261117/verification/verification.json",
+      "declared_date": "2026-11-17T07:33:08.228470+00:00",
+      "first_commit": "7ad4010dd188e54155520d35270f4880ebab83d0",
+      "committer_date": "2026-11-17T15:33:48+08:00",
+      "report_blob": "a1eb756a7097a2f08452474ae982765fd5a50ad3",
+      "declared_git_head": null,
+      "recorded_status": "PASS",
+      "sources": {
+        "total": 80,
+        "exact": 80,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 5,
+        "exact": 5,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/selection-diagnostics-20261206/verification.json",
+      "declared_date": "2026-12-06T15:08:41.202309+00:00",
+      "first_commit": "1abc4d5a9211a64ba52c729d50fe351b49613b3f",
+      "committer_date": "2026-12-27T22:36:22+08:00",
+      "report_blob": "05a723ddc84062c51be6a4cada0da3be0bec7234",
+      "declared_git_head": null,
+      "recorded_status": "PASS",
+      "sources": {
+        "total": 83,
+        "exact": 75,
+        "first_exact_elsewhere": {
+          "backend/benchmark_v2.py": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+          "scripts/score_benchmark_v2.py": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+          "tests/test_benchmark_v2.py": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+          "tests/test_expansion_analysis.py": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a"
+        },
+        "unmatched_in_history": {
+          "backend/experiment_v2.py": "different_bytes",
+          "scripts/summarize_expansion_20261024.py": "different_bytes",
+          "scripts/summarize_model_matrix.py": "different_bytes",
+          "tests/test_live_demo.py": "different_bytes"
+        }
+      },
+      "logs": {
+        "total": 5,
+        "exact": 5,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/peer-round2-20261223/verification.json",
+      "declared_date": "2026-12-23T06:29:49.708621+00:00",
+      "first_commit": "1abc4d5a9211a64ba52c729d50fe351b49613b3f",
+      "committer_date": "2026-12-27T22:36:22+08:00",
+      "report_blob": "40ce4358de2050bdbd01bf6b770f30cb155a27f3",
+      "declared_git_head": null,
+      "recorded_status": "FAIL",
+      "sources": {
+        "total": 83,
+        "exact": 82,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {
+          "tests/test_live_demo.py": "different_bytes"
+        }
+      },
+      "logs": {
+        "total": 5,
+        "exact": 5,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/peer-round2-20261223-retest/verification.json",
+      "declared_date": "2026-12-23T06:30:50.329724+00:00",
+      "first_commit": "1abc4d5a9211a64ba52c729d50fe351b49613b3f",
+      "committer_date": "2026-12-27T22:36:22+08:00",
+      "report_blob": "a648d5110d88306dfa99f6a1dbf9c4929ffd4adc",
+      "declared_git_head": null,
+      "recorded_status": "PASS",
+      "sources": {
+        "total": 83,
+        "exact": 83,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 5,
+        "exact": 5,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/release-20261227-first/verification.json",
+      "declared_date": "2026-12-27T14:44:58.189606+00:00",
+      "first_commit": "f578ff6c1ad70437332799188868744d90e64771",
+      "committer_date": "2026-12-27T22:45:24+08:00",
+      "report_blob": "1a88de2b702f2bfde2a20a5074af3ef1a5f1527a",
+      "declared_git_head": "0bf1de12c331d7c613fd19bd50ed014e9ecfb49f",
+      "recorded_status": "FAIL",
+      "sources": {
+        "total": 105,
+        "exact": 105,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 6,
+        "exact": 1,
+        "first_exact_elsewhere": {
+          "evidence/release-20261227-first/demo-frontend.log": "0e835c2f3dc600111a5961bae8e55338367a4879",
+          "evidence/release-20261227-first/reference-frontend.log": "0e835c2f3dc600111a5961bae8e55338367a4879",
+          "evidence/release-20261227-first/history-integrity.log": "0e835c2f3dc600111a5961bae8e55338367a4879",
+          "evidence/release-20261227-first/peer-regression.log": "0e835c2f3dc600111a5961bae8e55338367a4879",
+          "evidence/release-20261227-first/defense-drill.log": "0e835c2f3dc600111a5961bae8e55338367a4879"
+        },
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/release-20261227/verification.json",
+      "declared_date": "2026-12-27T14:45:37.865407+00:00",
+      "first_commit": "0e835c2f3dc600111a5961bae8e55338367a4879",
+      "committer_date": "2026-12-27T22:47:58+08:00",
+      "report_blob": "fab7444fa32b879a6164283f28cb7ecb8cb98e29",
+      "declared_git_head": "f578ff6c1ad70437332799188868744d90e64771",
+      "recorded_status": "PASS",
+      "sources": {
+        "total": 105,
+        "exact": 105,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 6,
+        "exact": 6,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    },
+    {
+      "report": "evidence/recheck-20261227/verification.json",
+      "declared_date": "2026-12-27T15:11:36.627653+00:00",
+      "first_commit": "9b197be5275a622c1c771318b9b34afe2bddc3b7",
+      "committer_date": "2026-12-27T23:13:16+08:00",
+      "report_blob": "895040f048fdb5a3a8474d719637b28f94434ebc",
+      "declared_git_head": "26231e361e5d0fbb9451d89789066951a9e3d786",
+      "recorded_status": "PASS",
+      "sources": {
+        "total": 132,
+        "exact": 132,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      },
+      "logs": {
+        "total": 8,
+        "exact": 8,
+        "first_exact_elsewhere": {},
+        "unmatched_in_history": {}
+      }
+    }
+  ],
+  "limits": "Same-path byte comparisons only. Dates are declarations, not independent push or run times."
+}

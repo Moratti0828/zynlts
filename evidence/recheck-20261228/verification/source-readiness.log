@@ -1,0 +1,39 @@
+{
+  "as_of": "2026-12-27",
+  "scope": "public source metadata only",
+  "total": 402,
+  "target_per_language": 50,
+  "languages": {
+    "zh": {
+      "captured": 168,
+      "public_overlap": 24,
+      "remaining": 144,
+      "full_length": 133,
+      "date_fields": 0,
+      "full_length_and_date": 0,
+      "providers_at_intersection": {},
+      "shortfall_before_quotas": 50,
+      "human_flags_among_all": 0
+    },
+    "en": {
+      "captured": 234,
+      "public_overlap": 21,
+      "remaining": 213,
+      "full_length": 204,
+      "date_fields": 34,
+      "full_length_and_date": 30,
+      "providers_at_intersection": {
+        "govuk": 30
+      },
+      "shortfall_before_quotas": 20,
+      "human_flags_among_all": 0
+    }
+  },
+  "inputs": {
+    "20261011-source-discovery": "5ac61df5bcf75ae2bdee4e867a50dc5f0cd1dc1e4b0e5c225a7e18dab2fcfcf1",
+    "20261011-source-supplement": "92a023326434774ccd7f503ac312bd9099a16833d7e2d62963f7f969c71652e1",
+    "20261011-source-supplement-environment-economy": "7b109a37d6d00c5258148e89329cb405ecac2b0cdb2785f8119878e6b1fe1e63",
+    "20261011-source-supplement-science": "5517be49197de52f891b05416c20b81bc613a5ecf139f070b6a5d63f0a066022",
+    "20261011-source-supplement-usgs": "9861f9793f00cbc5a2e120ef787925e9a26b1860df80a956b3601658256a0bdf"
+  }
+}

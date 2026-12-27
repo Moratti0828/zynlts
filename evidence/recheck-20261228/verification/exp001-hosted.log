@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "cases": 26,
+  "checked_values": 3120,
+  "archived_median_s": {
+    "baseline": 0.0163801250000688,
+    "candidate": 0.012949208000463841
+  },
+  "archived_decision": "limited_adoption",
+  "retimed": false,
+  "archived_commit": "d80c5f9b0571f6c61a81cbb989d2d53acfe9e47a",
+  "archived_result_sha256": "7495d76dd7acc26846acf2ce3c943168cc6f2ef8bc73ae68fe1ce28a609d242a",
+  "git_blobs_checked": 5,
+  "replication": {
+    "result_sha256": "b9c51c16e83b79b52d4c6782f56cacafedd0e32e0585cf6c458c6386ac860e2c",
+    "source_commit": "81d36b441e18eb4e1692519b812b5823b8f12ec7",
+    "source_sha256": {
+      "backend/benchmark_v2.py": "79a24f4ab5e38f1ef2ac32d089badd18685ff1b35d8ae9b7273d0aa25a71377f",
+      "scripts/baselines/short_f1_v1.py": "614e5bab4d94e8f1c8d3c9e8824be63ca0b27565de0dfbf0840e399efb2c23b2",
+      "scripts/compare_short_f1.py": "a0425ba3d0ad0586cf88e6a7af14171902fef64d73553098b8561489187842b1",
+      "docs/experiments/EXP-001-protocol.md": "4c91a76cad6e7b8ffe87959b60e6659064d85508396689a84718a52d19c4848f"
+    },
+    "changed_since_archive": [
+      "backend/benchmark_v2.py"
+    ],
+    "different_from_checkout": [],
+    "executed_at": "2026-12-27T15:14:50.436442+00:00",
+    "environment": {
+      "python": "3.12.16",
+      "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+      "machine": "x86_64"
+    },
+    "checked_values": 3120,
+    "outputs_match_archive": true,
+    "elapsed_s_by_round": {
+      "baseline": [
+        0.04514583299999231,
+        0.04271124499999246,
+        0.042836012000009305
+      ],
+      "candidate": [
+        0.03659822399998802,
+        0.03476778000000991,
+        0.034618021
+      ]
+    },
+    "median_s": {
+      "baseline": 0.042836012000009305,
+      "candidate": 0.03476778000000991
+    },
+    "decision": "limited_adoption",
+    "same_decision": true,
+    "independent_peer_verified": false
+  }
+}

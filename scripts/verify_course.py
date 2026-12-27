@@ -64,6 +64,7 @@ def main(argv=None):
     ]
     if args.history:
         checks.extend([
+            ('recheck-history', [sys.executable, '-B', '-S', 'scripts/verify_recheck.py', '--history']),
             ('peer-history', [sys.executable, '-B', '-S', 'scripts/verify_peer_history.py']),
             ('iteration-history', [sys.executable, '-B', '-S', 'scripts/verify_iteration.py', '--current',
                                    '--check', 'evidence/milestones/iteration.json']),
