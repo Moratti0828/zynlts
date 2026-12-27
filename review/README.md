@@ -5,6 +5,8 @@
 - **核对 Reading Bench 的修复**　[六项问题及签收范围](findings.md) · [12 月 23 日技术答复](round-2/README.md) · [对方 12 月 27 日综合评阅](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/EVALUATION_REPORT.md)
 - **核对本组的评阅工作**　[对 SparseVision-CLI 的复检报告](sparsevision.md) · [对方的三轮答复索引](https://github.com/AxiomMind/SparseVision-CLI/blob/ce27d808b500dd8b0674e4e7fef980009d937e76/peer-review/README.md)
 
+[按提交号复测 RB](../docs/course/peer-receipt.md)与[独立计时 EXP-001](peer-plan.md#12-月补充的-exp-001-复核入口)分开进行。仅运行前者不能确认后者。另可在本仓库[复算 SV Q14 历史记录](sparsevision.md#离线复算-12-月-23-日的-q14-记录)。
+
 ## 时间线
 
 | 轮次 | SparseVision-CLI 检查 Reading Bench | Reading Bench 检查 SparseVision-CLI |
