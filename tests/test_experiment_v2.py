@@ -202,6 +202,9 @@ class ExperimentV2Contract(unittest.TestCase):
         self.assertEqual(row["presented_question"], stem)
         self.assertIn("<question>\n" + stem + "\n</question>", call.call_args.args[1][1]["content"])
         self.assertIn("question,presented_question,", runner.export_run(run, "csv")[0].decode())
+        for version in (runner.LEGACY_PROMPT_VERSION, runner.CITATION_PROMPT_VERSION):
+            old = {"config": {"prompt_version": version}, "results": []}
+            self.assertIn("question,answer,", runner.export_run(old, "csv")[0].decode())
         self.assertEqual(exported["selection"], preview)
         self.assertEqual(exported["config"]["question_pairs"], pairs)
         for rows in (exported["results"], exported["plan"]):

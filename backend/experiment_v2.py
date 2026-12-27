@@ -482,6 +482,9 @@ def export_run(run, fmt):
         raise ValueError("导出格式仅支持json或csv")
     output = io.StringIO(newline="")
     fields = ["model_name", "language", "article_id", "question_id", "dimension", "kind", "question", "presented_question", "answer", "unit", "evidence_ids", "confidence", "abstain", "answer_correct", "choice_accuracy", "short_em", "short_token_f1", "numeric_strict_accuracy", "evidence_exact", "evidence_f1", "joint_success", "brier_answer", "latency_s", "input_tokens", "output_tokens", "error", "raw_response"]
+    # The column order is part of the archived delivery, even for an empty run.
+    if run.get("config", {}).get("prompt_version") in (LEGACY_PROMPT_VERSION, CITATION_PROMPT_VERSION):
+        fields.remove("presented_question")
     writer = csv.DictWriter(output, fieldnames=fields)
     writer.writeheader()
     for row in run["results"]:
