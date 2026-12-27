@@ -76,3 +76,23 @@ python -B review/sv-q14/check_q14.py /path/to/SparseVision-CLI --require-consist
 ```
 
 12 月 23 日的复检副本有 2 组不一致，命令在该版本应返回 1。比较新版本时先核对首行源码指纹，检查末行 `inconsistent` 是否归零。这一项单独运行，不需要在 Reading Bench 的自动验收中安装对方依赖。
+
+### 离线复算 12 月 23 日的 Q14 记录
+
+在 Reading Bench 根目录执行以下命令。只需 Python 3.11 或更新版本，脚本不会导入被评仓库或运行原测试程序。
+
+```sh
+python3 -B -S scripts/verify_sv_review.py
+python3 -B -S -m unittest tests.test_sv_review -v
+```
+
+[离线脚本](../scripts/verify_sv_review.py)核对留存脚本与原始记录的摘要，按合成样本规则重建 608 个路由 ID 和四组预测。它逐行比较计数、预测摘要、浮点计算与整数判定，并核对末行汇总。[回归用例](../tests/test_sv_review.py)检查漏行、重复、错误计数和只改汇总等情况。
+
+预期 `ARCHIVE_REPRODUCED`，即 20 项归档与复算吻合。历史程序与整数判定仍有 **2 项不一致**，均发生在共同预测正确、恢复量恰为 15/25 时。
+
+| 记录位置 | 影响 |
+|---|---|
+| [第 3 行，固定预算](sv-q14/results.jsonl#L3) | 参与总判定，历史结果从通过变成未通过 |
+| [第 13 行，增量预算](sv-q14/results.jsonl#L13) | 仅诊断项变化，总判定仍为支持 |
+
+这次核对只覆盖已保存的合成记录，未重新运行对方现行版本，也未重测 ImageNet-A 或耗时。SV Q14 仍待对方复检。

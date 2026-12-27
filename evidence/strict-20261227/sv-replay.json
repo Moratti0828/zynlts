@@ -1,0 +1,21 @@
+{
+  "status": "ARCHIVE_REPRODUCED",
+  "scope": "2026-12-23 synthetic Q14 only",
+  "cases": 20,
+  "inconsistent": 2,
+  "discrepancies": [
+    {
+      "line": 3,
+      "profile": "spatial_context_audit",
+      "affects_final_gate": true
+    },
+    {
+      "line": 13,
+      "profile": "spatial_context_additive_audit",
+      "affects_final_gate": false
+    }
+  ],
+  "final_gate_disagreements": 1,
+  "peer_code_executed": false,
+  "current_peer_version_verified": false
+}
