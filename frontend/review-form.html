@@ -237,7 +237,7 @@ $('download').onclick = () => {
   if (!check()) return;
   try {
     const result = receipt($('reviewer').value.trim(),$('declared').checked);
-    const name = sheet.slot + '-reply.json';
+    const name = sheet.slot + '-reply-' + sheet.batch.slice(0,12) + '.json';
     downloadJSON(result,name);
     $('notice').textContent = '请在下载目录核对 ' + name + '，并单独交给发放人。';
     dirty = false;

@@ -44,7 +44,7 @@ python scripts/review_form.py var/review-pilot/B.json
 | `evidence_ids` | 给出一套最小完整支持段，如 `["p1","p3"]`。不得跨文或重复。D6 留空数组。 |
 | `verdict`、`reason` | 题意清楚填 `clear`，有歧义或需改题填 `revise`。逐题说明判断依据，D6 指出缺失的必要条件。 |
 
-各自将完整文件回传为 `A-reply.json`、`B-reply.json`。发放人将其原样保存在同一批次目录。文件内含材料和作答，不要推入公开仓库。默认示例位于 Git 忽略的 `var/`。对真实隐藏集应另用仅授权人员可读的独立目录，避开 Web 服务、公开仓库和自动同步。
+新版页面导出如 `A-reply-批次前12位.json` 的文件，减少多次下载时的同名冲突。手动管理单批时，发放人核准批次后将回执分别改名为 `A-reply.json` 和 `B-reply.json`，文件内容保持原样。多批次建议直接使用下方 receive 命令。文件内含材料和作答，不要推入公开仓库。默认示例位于 Git 忽略的 `var/`。对真实隐藏集应另用仅授权人员可读的独立目录，避开 Web 服务、公开仓库和自动同步。
 
 ## 3. 核对回执
 
@@ -75,3 +75,18 @@ python scripts/human_review.py check data/annotation/dev-collection40-20261025.j
 ## 5. 汇总不同批次的进度
 
 多批审同一版题库时，单批通过不等于整库通过。在[整库核对](adjudication.md#跨批次核对整库)中一并列出各个批次目录。工具仅按本地文件统计，生成盲表不代表已发放。即使只收到一份回执，程序也逐题检查完整性。另一份到齐前不输出该份的分歧。手填 v2 JSON 时，选择题也必须使用给定的选项键。填写不存在的选项会被视为无效回执，选择了不同的有效选项则交给仲裁人检查。
+
+## 按中英文各一篇分批准备全库
+
+双语篇数相同的题库可按原题库顺序逐对生成 A、B 两套盲表，每一批包含一篇中文、一篇英文。40 篇开发材料会生成 20 批，每批 16 题。以下示例使用原版开发题，若需试审改写版应始终使用同一份试审题库文件，不可混用版本。
+
+```sh
+python3 -B -S scripts/review_round.py prepare data/annotation/dev-collection40-20261025.json var/my-round
+python3 -B -S scripts/review_round.py status data/annotation/dev-collection40-20261025.json var/my-round
+python3 -B -S scripts/review_round.py receive data/annotation/dev-collection40-20261025.json var/my-round /path/to/reply.json
+```
+
+- 首条只接受新目录。若已准备好一批同版本、无回执的中英配对空表，可在末尾加 `--pilot var/review-pilot` 复用原题单。工具复制原计划和两份空表，原目录保留。后续请只在新目录收取这批回执。
+- 发放人保管 manifest.json 和 private 目录，按批将同编号的 A、B 页面分别交给两位独立审题人。每人只接收自己的页面。生成文件不表示已发放。
+- receive 每次读取一份回执，按文件内完整批次摘要和槽位定位，先对照空表核查再保存。草稿、错版、同一批的重复回执、同一代号提交两份都不能覆盖原件。来自不同批次的外部文件即使同名，也不会按文件名路由。接收成功不表示已核实身份。
+- private 下每个编号目录可按[仲裁步骤](adjudication.md)分别复核。status 统计无回执、单份回执、待仲裁和各类结论，尚未全量完成时返回非零值。仅完成一批不能代表其他批次。
