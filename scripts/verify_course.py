@@ -16,6 +16,14 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def revision():
+    """A source archive also works offline without Git metadata."""
+    if not (ROOT / '.git').exists() or not shutil.which('git'):
+        return None
+    result = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
+    return result.stdout.strip() if not result.returncode else None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path)
@@ -48,7 +56,10 @@ def main(argv=None):
             elapsed = time.perf_counter() - start
             log = args.output / (name + '.log')
             log.write_text(output, encoding='utf-8')
-            rows.append({'name': name, 'command': ['python' if c == sys.executable else c for c in command],
+            logged = ['python' if c == sys.executable else c for c in command]
+            if name == 'defense-drill':
+                logged[-1] = '<output>/defense-drill'
+            rows.append({'name': name, 'command': logged,
                          'exit_code': code, 'elapsed_s': elapsed, 'log': log.name,
                          'log_sha256': hashlib.sha256(log.read_bytes()).hexdigest()})
     paths = sorted({p for directory in ['backend', 'scripts', 'tests', 'frontend',
@@ -56,6 +67,8 @@ def main(argv=None):
                     for p in (ROOT / directory).rglob('*')
                     if p.is_file() and '__pycache__' not in p.parts})
     report = {'executed_at': dt.datetime.now(dt.timezone.utc).isoformat(),
+              'git_head': revision(),
+              'node': subprocess.check_output(['node', '--version'], text=True).strip(),
               'python': platform.python_version(), 'platform': platform.platform(),
               'status': 'PASS' if all(r['exit_code'] == 0 for r in rows) else 'FAIL',
               'checks': rows, 'model_calls': 0, 'scope': 'offline tests and archived evidence integrity; no new model inference',

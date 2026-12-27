@@ -1,0 +1,8 @@
+# Preserve the exact archived bytes on checkouts with core.autocrlf enabled.
+/output/** -text
+/data/** -text
+/evidence/** -text
+/review/receipts/** -text
+/review/round-2/** -text
+/docs/2026-10-25--reading-ability--r02--model-data-expansion.md -text
+/frontend/app.js -text whitespace=cr-at-eol
