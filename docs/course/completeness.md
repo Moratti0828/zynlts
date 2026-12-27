@@ -1,8 +1,6 @@
 # 课程要求与项目完整性审计
 
-金明源（20241060148），单人组。11 月 17 日首次整理，12 月 27 日补入实际往来、修复和独立克隆结果。
-
-[补充证据与验收记录](../../evidence/strict-20261227/README.md)覆盖 10 月材料溯源、原版跨机计时、双人盲审、32 对真实作答、指定版本的技术回执与 SV Q14 历史复算。
+金明源（20241060148），单人组。11 月 17 日首次整理，12 月 28 日补入主干验收与两轮真实模型对照。每条验收只对应当次提交。复查其他版本时，请按[工程验收步骤](../../Harness.md)核对提交号和日志，并查看同一提交的 [GitHub Actions](https://github.com/Moratti0828/zynlts/actions/workflows/verify.yml)。
 
 ## 七项验收对照表
 
@@ -15,13 +13,15 @@
 | ADR、前置调研与研究路线 | [文献调研](../literature-review-20261013.md) · [研究路线](../research-and-experiment-plan-20261013.md) · [ADR-001 平台架构](../adr/ADR-001-runtime.md) · [ADR-002 短答评分](../adr/ADR-002-f1-counter.md) | ADR-001 补记架构取舍，ADR-002 记录词频计数的实验依据，[ADR-003](../adr/ADR-003-selection-and-scoring.md) 记录选题与评分取舍 |
 | 项目级 Harness | [开发与 AI 操作约定](../../Harness.md) · [仓库地图](repository-map.md) · [验证脚本](../../scripts/verify_course.py) | 开发规范、日志与可观测性、停止与恢复、离线验收命令 |
 | Global、Plan、Tasks | [项目目标](../../Global.md) · [里程碑](../../Plan.md) · [任务卡](../../Tasks.md) | 每个里程碑的状态，8 张任务卡的依赖和验收动作 |
-| 可执行代码与评测证据 | [后端](../../backend/) · [前端](../../frontend/) · [测试用例](../../tests/) · [最新验收记录](../../evidence/recheck-20261227/README.md) · [F1 实验原始结果](../../evidence/EXP-001-20261117/result.json) | 可复跑平台测试，并逐轮核对两种 F1 实现的输出和耗时 |
+| 可执行代码与评测证据 | [后端](../../backend/) · [前端](../../frontend/) · [测试用例](../../tests/) · [按提交查验收记录](#12-月复查) · [F1 实验原始结果](../../evidence/EXP-001-20261117/result.json) | 可复跑平台测试，并逐轮核对两种 F1 实现的输出和耗时 |
 | 其他（数据集、训练或微调说明） | [语料来源](../corpus-provenance.md) · [公开参考集](../public-reference-datasets-20261024.md) · [项目说明](../../README.md#历史实验与数据) | 记录了数据来源和使用范围。本项目评测已有模型，未训练或微调模型 |
 
 ### 12 月复查
 
+- 12 月 28 日，[4e661de](https://github.com/Moratti0828/zynlts/tree/4e661deef3ec3f3f69e27018d25b57843b11eacd) 的 [Actions 52135252372](https://github.com/Moratti0828/zynlts/actions/runs/52135252372) 通过 22 组检查，包括 263 项无跳过 Python 测试和 32 项前端检查。该次验收列出 201 个输入文件的摘要，包含对[上一版 918290f 验收日志](../../evidence/recheck-20261228/README.md)的核验。
+- [题面改写对照](../../evidence/dev-pair-01/README.md)和[段落编号约束对照](../../evidence/dev-id-02/README.md)各有 32 对真实作答。两轮文章不同，分别报告同题差异。可从[日期原件](source-dates.md)核对候选来源，从[历史交付](milestones.md)检查材料的版本变化。
+- [六项复核](../../evidence/strict-20261227/README.md)记录 10 月材料溯源、原版异机计时与盲审工具。两份独立审题回执尚未取得。
 - [再次克隆主干后的复查](../../evidence/recheck-20261227/README.md)通过 175 项 Python 测试和 29 项前端检查。复查发现题面偏差、正式准入与跨进程重启问题，另有版本和导出边界的回归记录。
-
 - [本组的六项修复](../../review/findings.md)包括公开基线、补丁 SHA-256、对应提交和独立原件。反向评阅见[本组对 SparseVision-CLI 的报告](../../review/sparsevision.md)。
 - [12 月 23 日验收](../../evidence/peer-round2-20261223-retest/verification.json)通过 120 项 Python 测试、23 项前端检查。12 月 27 日增加批处理版本保护、盲审、隐藏集准入与同伴回归检查。
 - [12 月 27 日干净克隆](../../evidence/release-20261227/README.md)通过 144 项 Python 测试、27 项前端检查、103 个历史文件核查，保留首次 4K 预算测试失败与修复。各轮通过数不累加。
@@ -63,4 +63,4 @@
 
 开发平台已可运行、复验。三轮结对活动含独立回执，具体范围以原始输出为准。伙伴未重跑全部检查，正式研究题库未完成双人审核和隐藏集冻结。没有补写教师审批或人工签署。
 
-本轮验证不重跑模型；历史模型输出的Hash一致只证明文件完整性，不独立证明历史执行真实性。Python测试包含模拟模型，必须与真实推理分开解释。
+课程验收重算归档结果，期间不调用模型。文件摘要可校验字节一致性，执行来源还需结合原始记录核对。Python 测试中的模拟模型与真实推理分别列示。
