@@ -12,7 +12,7 @@
 | 4:00—5:00 | 一次恢复：已完成项不重复，外部未知请求留attempt | test_unknown_inflight_attempt_survives_resume_and_new_result_is_linked；drill输出 |
 | 5:00—6:00 | 工程实验的比较与成本；为什么不能推断整个系统提速 | EXP-001六条运行、协议和ADR-002 |
 | 6:00—7:00 | 评价器如何区分已知失败、缺证据和不适用 | review/evaluator；K2/K3/K5/K6测试 |
-| 7:00—8:00 | 本人责任、限制、对抗组下一步 | AI披露、peer-plan、此轮未完成人审/交叉复现 |
+| 7:00—8:00 | 现场解释为什么三选二应拒绝、如何确认没入队 | [六项修复与回执](../../review/findings.md)、[隐藏集未就绪](../course/hidden-bank.md) |
 
 ```sh
 .venv/bin/python scripts/course_defense_drill.py --output evidence/my-live-rehearsal

@@ -12,5 +12,9 @@ READ-01—08 的 GWT 见 [原规格](../specification.md)。旧归档按原评�
 | READ-14 | 对 10 月 25 日归档的 218 条响应错误按原文可答性、拒答声明和冲突字段回查；逐题原始得分可核对 | test_archive.py 对照 206 条冲突及原始运行 |
 | READ-15 | 对同题调换备选链及链内段落顺序，最高 F1 并列时按段落 ID 字典序选同一条链。选中链、并列数、精确率和召回率稳定 | test_benchmark_v2.py、review/round-2/check.py |
 | READ-16 | 外部评分与在线解析共用五字段校验。违规作答保留计划分母、计失败，排除于 Brier 有效样本。旧版按版本只读复算，混合评分版本拒绝合并 | test_benchmark_v2.py、test_expansion_analysis.py、review/round-2/archive_check.py |
+| READ-17 | 来源题库、模型摘要、提示版本在批量建单前变化时拒绝。精确题对、同名筛选和自动模式都预览，导出摘要须与计划一致 | [批量测试](../../tests/test_model_matrix.py)、[导出一致性](../../tests/test_expansion_analysis.py) |
+| READ-18 | 回执仅核对历史原件，当前版本分别比对 16 条行为、10 条补测与全量归档。任一差异或缺行退出非零 | [自动检查](../../scripts/verify_peer.py)、[差异反例](../../tests/test_verify_peer.py) |
+| READ-19 | 同一审题人重复、仲裁字段为字符串、过期题单、缺回执、公开来源重合均无法作为合格证据。空表无金标，回执只在本地生成 | [正式资格](../../tests/test_formal_admission.py)、[盲审](../../tests/test_human_review.py)、[网页](../../tests/test_review_form.py)、[隔离与配额](../../tests/test_hidden_bank.py) |
+| READ-20 | 中英文拒答与完整引用格式不含金标，旧提示词只读复算，不混合版本。4K 中文单题须在完整原文及原预留量下可用。重复 JSON 键不得悄悄取末值 | [提示词](../../tests/test_experiment_v2.py)、[预算](../../tests/test_live_demo.py)、[解析](../../tests/test_response_json.py) |
 
 原规格对应的自动检查覆盖：READ-02/03/04/05/06/07见 test_contract.py；READ-08见test_experiment_v2.py、test_live_demo.py。READ-01的真实推理仅由历史run输出支持，本次离线测试中的fake模型不能计作真实调用。Python回归证据必须结合exit_code与日志看，不能只读报告结论。

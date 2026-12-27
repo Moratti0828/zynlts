@@ -1,6 +1,6 @@
 # Specification v1.0 / Project Teaching Fit Card
 
-2026-11-17增补：本文件保留首版需求，当前v2状态/恢复语义以 [状态模型](course/state-model.md) 和 [验收增补](course/acceptance-matrix.md) 为准。作者金明源（20241060148），单人组获准；伙伴独立签署仍未执行。
+2026-11-17增补：本文件保留首版需求，当前v2状态/恢复语义以 [状态模型](course/state-model.md) 和 [验收增补](course/acceptance-matrix.md) 为准。作者金明源（20241060148），单人组获准；12 月结对版本和覆盖范围详见[独立回执与整改](../review/findings.md)。
 
 ## Intent 与范围
 
@@ -43,4 +43,4 @@ O1：人定义研究问题，AI产生实现与候选题，人负责来源、金�
 
 四状态审查可用PASS/FAIL/INCONCLUSIVE/NOT_APPLICABLE，但当前没有额外自治评价Agent。测试通过仅支持这些具体验收，不能外推为“平台全方面安全”或“科学结论已获证明”。
 
-用户与搭档签署：待填写。独立人工审题：待执行。教师自选题认可：待确认。服务器连接与GPU信息：已按使用指南实际核查，部署证据见verification.md。
+12 月补记。已有同伴补丁复测，未代签，独立人工审题待执行。教师自选题认可：待确认。服务器连接与GPU信息：已按使用指南实际核查，部署证据见verification.md。
