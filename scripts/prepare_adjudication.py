@@ -91,12 +91,15 @@ def validate_declaration(declaration, reviewers):
         raise DecisionIssue("请填写两份回执均到齐后的仲裁时间，须含时区且不能晚于现在")
 
 
-def check(bank, directory, path):
+def verified_decisions(bank, directory, path):
+    """Bind private per-question actions to the same packet that passed validation."""
     expected = worksheet(bank, directory)
     if path.is_symlink():
         raise ValueError("Expected a file in the batch directory")
     actual = hr.read(path)
     validate_declaration(actual["declaration"], expected["reviewers"])
+    packet_hash = hr.digest(actual)
+    actions = {}
     actual["declaration"] = DECLARATION
     counts = Counter()
     for n, group in enumerate(actual["articles"], 1):
@@ -117,13 +120,20 @@ def check(bank, directory, path):
                         raise DecisionIssue(location + " 保留信息不足判断时证据须留空")
                 elif not any(set(ids) == set(chain) for chain in row["draft"]["evidence_sets"]):
                     raise DecisionIssue(location + " 保留可答题时须选择一条完整的草稿证据链")
+            actions[group["article_id"], row["question_id"]] = decision["action"]
             counts[decision["action"]] += 1
             row["decision"] = {"action": "", "reason": "", "evidence_ids": []}
     if hr.digest(actual) != hr.digest(expected):
         raise DecisionIssue("清单与回执、题库或批次不一致，请核对原件")
     changed = counts["revise"] + counts["exclude"]
-    return {**expected["intake"], "decisions": {k: counts[k] for k in ACTIONS},
-            "status": "NEW_VERSION_NEEDED" if changed else "DECISION_FIELDS_CHECKED"}
+    summary = {**expected["intake"], "decisions": {k: counts[k] for k in ACTIONS},
+               "status": "NEW_VERSION_NEEDED" if changed else "DECISION_FIELDS_CHECKED"}
+    return summary, actions, {"batch": expected["batch"], "reply_sha256": expected["reply_sha256"],
+                              "adjudication_sha256": packet_hash}
+
+
+def check(bank, directory, path):
+    return verified_decisions(bank, directory, path)[0]
 
 
 def main(argv=None):

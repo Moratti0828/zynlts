@@ -123,6 +123,16 @@ class HumanReviewTest(unittest.TestCase):
         self.assertEqual(issue["question_id"], "n")
         self.assertEqual(set(issue["flags"]), {"B"})
         self.assertEqual(issue["flags"]["B"]["issues"], ["answer"])
+        path = folder / "B-reply.json"
+        reply = hr.read(path)
+        item = next(i for i in reply["articles"][0]["items"] if i["prompt"] == "Which?")
+        item["review"]["answer"] = "Z"
+        path.write_text(json.dumps(reply))
+        with self.assertRaisesRegex(ValueError, "格式不符"):
+            hr.check(self.bank, folder)
+        item["review"]["answer"] = "B"
+        path.write_text(json.dumps(reply))
+        self.assertEqual({row["question_id"] for row in hr.check(self.bank, folder)["queue"]}, {"c", "n"})
 
     def test_invalid_or_missing_returns_are_rejected(self):
         self.reply("A")

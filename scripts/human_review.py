@@ -102,6 +102,53 @@ def check_item(review, question, ids):
     return issues
 
 
+def read_return(directory, plan, articles, slot, reviewers):
+    """Validate one slot, including every immutable field, even while the other is pending."""
+    form, lookup = worksheet(plan, articles, slot)
+    reply = read(directory / f"{slot}-reply.json")
+    if not isinstance(reply, dict) or reply.keys() != form.keys():
+        raise ValueError(f"{slot} 需要完整审题回执，不能提交草稿或其他文件")
+    checksum = digest(reply)
+    reviewer = reply["reviewer_id"]
+    if (reply["independent_human"] is not True or not isinstance(reviewer, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{2,40}", reviewer)
+            or reviewer.casefold() in reviewers):
+        raise ValueError("须有两位不同的审题人及各自独立人工审题声明")
+    reviewers.add(reviewer.casefold())
+    try:
+        reviewed = datetime.fromisoformat(reply["reviewed_at"])
+    except (TypeError, ValueError):
+        raise ValueError(f"{slot} 回执时间需为含时区的 ISO 8601 时间") from None
+    if not reviewed.tzinfo or not datetime.fromisoformat(plan["created_at"]) <= reviewed <= datetime.now(timezone.utc):
+        raise ValueError("回执时间缺时区、早于发放或晚于当前时间")
+    for field in ("reviewer_id", "independent_human", "reviewed_at"):
+        form[field] = reply[field]
+    # Check every immutable field and the whole assignment before comparing responses.
+    reviews = []
+    for article in reply["articles"]:
+        for item in article["items"]:
+            reviews.append((item["item"], item["review"]))
+            item["review"] = EMPTY
+    if digest(form) != digest(reply):
+        raise ValueError("批次、槽位、材料、题序或题目清单不符")
+    validated = []
+    for i, (key, review) in enumerate(reviews, 1):
+        aid, question, ids = lookup[key]
+        try:
+            issues = check_item(review, question, ids)
+            # A hand-edited JSON reply must pass the same option-key check as the offline page.
+            if (plan["version"] == VERSION and review["dimension"] != "D6"
+                    and question["kind"] == "choice" and review["answer"].strip() not in question["options"]):
+                raise ValueError("选择题必须使用题面中的一个选项键")
+            if plan["version"] == VERSION and review["dimension"] == "D6" and (
+                    review["answer"] or review["unit"]):
+                raise ValueError("信息不足时答案和单位须留空")
+        except ValueError as exc:
+            raise ValueError(f"{slot} 第 {i} 题填写不完整或格式不符") from exc
+        validated.append((key, aid, question, review, issues))
+    return checksum, validated
+
+
 def check(bank, directory):
     scorer.validate_bank(bank, allow_draft=True)
     plan = read(directory / "private-plan.json")
@@ -111,42 +158,8 @@ def check(bank, directory):
     queue, reviewers, hashes = {}, set(), {}
     first_reviews, identical = {}, 0
     for slot in "AB":
-        form, lookup = worksheet(plan, articles, slot)
-        reply = read(directory / f"{slot}-reply.json")
-        if not isinstance(reply, dict) or reply.keys() != form.keys():
-            raise ValueError(f"{slot} 需要完整审题回执，不能提交草稿或其他文件")
-        hashes[slot] = digest(reply)
-        reviewer = reply["reviewer_id"]
-        if (reply["independent_human"] is not True or not isinstance(reviewer, str)
-                or not re.fullmatch(r"[A-Za-z0-9_-]{2,40}", reviewer)
-                or reviewer.casefold() in reviewers):
-            raise ValueError("须有两位不同的审题人及各自独立人工审题声明")
-        reviewers.add(reviewer.casefold())
-        try:
-            reviewed = datetime.fromisoformat(reply["reviewed_at"])
-        except (TypeError, ValueError):
-            raise ValueError(f"{slot} 回执时间需为含时区的 ISO 8601 时间") from None
-        if not reviewed.tzinfo or not datetime.fromisoformat(plan["created_at"]) <= reviewed <= datetime.now(timezone.utc):
-            raise ValueError("回执时间缺时区、早于发放或晚于当前时间")
-        for field in ("reviewer_id", "independent_human", "reviewed_at"):
-            form[field] = reply[field]
-        # Check every immutable field and the whole assignment before comparing responses.
-        reviews = []
-        for article in reply["articles"]:
-            for item in article["items"]:
-                reviews.append((item["item"], item["review"]))
-                item["review"] = EMPTY
-        if digest(form) != digest(reply):
-            raise ValueError("批次、槽位、材料、题序或题目清单不符")
-        for i, (key, review) in enumerate(reviews, 1):
-            aid, question, ids = lookup[key]
-            try:
-                issues = check_item(review, question, ids)
-                if plan["version"] == VERSION and review["dimension"] == "D6" and (
-                        review["answer"] or review["unit"]):
-                    raise ValueError("信息不足时答案和单位须留空")
-            except ValueError as exc:
-                raise ValueError(f"{slot} 第 {i} 题填写不完整或格式不符") from exc
+        hashes[slot], validated = read_return(directory, plan, articles, slot, reviewers)
+        for key, aid, question, review, issues in validated:
             # Ignore worksheet order and case/spacing in a similarity warning.
             # Agreement can be legitimate and never establishes reviewer identity.
             signature = tuple(scorer.exact_text(review[k]) for k in ("dimension", "answer", "unit", "verdict", "reason"))
@@ -158,10 +171,10 @@ def check(bank, directory):
             if issues:
                 queue.setdefault((aid, question["id"]), {})[slot] = {"item": key, "issues": issues}
     summary = {"status": "NEEDS_ADJUDICATION" if queue else "RETURNS_MATCH_DRAFT",
-               "articles": len(articles), "questions": len(lookup), "flagged_questions": len(queue),
+               "articles": len(articles), "questions": len(validated), "flagged_questions": len(queue),
                "bank_questions": sum(len(a["questions"]) for a in bank["articles"]),
                "identical_reviews": identical,
-               "independence_warning": "ALL_REVIEWS_AND_REASONS_MATCH" if identical == len(lookup) else None,
+               "independence_warning": "ALL_REVIEWS_AND_REASONS_MATCH" if identical == len(validated) else None,
                "identity_verified": False, "formal": False}
     return {"summary": summary, "batch": digest(plan), "reply_sha256": hashes,
             "grader": scorer.VERSION, "queue": [{"article_id": aid, "question_id": qid, "flags": flags}
@@ -195,7 +208,7 @@ def main(argv=None):
         parser.error("目标已存在，请保留原件并选用新目录或新报告名")
     except OSError:
         parser.error("请核对题库、批次目录及 A-reply.json、B-reply.json 文件和读写权限")
-    except (KeyError, AttributeError, TypeError, OverflowError):
+    except (KeyError, AttributeError, TypeError, OverflowError, RecursionError):
         parser.error("题库或回执结构无效")
     except ValueError as exc:
         parser.error(str(exc))

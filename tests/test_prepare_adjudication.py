@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts import human_review as hr, prepare_adjudication as adj
+from scripts import human_review as hr, prepare_adjudication as adj, review_coverage as audit
 
 
 class AdjudicationTest(unittest.TestCase):
@@ -46,9 +46,19 @@ class AdjudicationTest(unittest.TestCase):
                         decision.update(answer="South", verdict="revise", evidence_ids=["p2"])
         hr.save(self.directory / f"{slot}-reply.json", form)
 
-    def filled(self):
+    def filled(self, identical=False):
         self.reply("A")
         self.reply("B")
+        if identical:
+            path = self.directory / "B-reply.json"
+            reply = hr.read(path)
+            for article in reply["articles"]:
+                for item in article["items"]:
+                    review = item["review"]
+                    review["reason"] = "synthetic A"
+                    if item["prompt"] == "First?":
+                        review.update(answer="North", verdict="clear", evidence_ids=["p1"])
+            path.write_text(json.dumps(reply))
         adj.prepare(self.bank, self.directory, self.path)
         form = hr.read(self.path)
         form["declaration"].update(adjudicator_id="TEST_C", personally_reviewed=True,
@@ -151,3 +161,88 @@ class AdjudicationTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
             adj.main(args + ["--file", "../outside.json"])
         self.assertEqual(exc.exception.code, 2)
+
+    def test_coverage_validates_one_return_and_detects_stale_or_duplicate_batches(self):
+        empty = audit.coverage(self.bank, [self.directory])
+        self.assertEqual(empty["summary"]["questions_by_stage"]["no_returns"], 4)
+        self.reply("B")
+        replies = audit.coverage(self.bank, [self.directory])
+        self.assertEqual(replies["summary"]["questions_by_stage"]["one_return"], 4)
+        self.assertNotIn("issues", json.dumps(replies))
+        path = self.directory / "B-reply.json"
+        raw = path.read_bytes()
+        changed = hr.read(path)
+        changed["articles"][0]["items"].pop()
+        path.write_text(json.dumps(changed))
+        with self.assertRaises(ValueError):
+            audit.coverage(self.bank, [self.directory])
+        path.write_bytes(raw)
+        self.reply("A")
+        paired = audit.coverage(self.bank, [self.directory])
+        self.assertEqual(paired["summary"]["questions_by_stage"]["awaiting_adjudication"], 4)
+        self.assertEqual(paired["summary"]["flagged_on_intake"], 1)
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            audit.coverage(self.bank, [self.directory, self.directory])
+        self.bank["articles"][0]["questions"][0]["answers"].append("changed")
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            audit.coverage(self.bank, [self.directory])
+
+    def test_partial_assignments_combine_by_article_without_promoting_the_bank(self):
+        folders = []
+        for aid in ("left", "right"):
+            self.directory = self.source.parent / aid
+            self.path = self.directory / "adjudication.json"
+            hr.prepare(self.bank, self.directory, [aid])
+            form = self.filled()
+            hr.save(self.directory / "adjudication-final.json", form)
+            folders.append(self.directory)
+        single = audit.coverage(self.bank, folders[:1])["summary"]
+        self.assertEqual(single["status"], "INCOMPLETE")
+        self.assertEqual(single["questions_by_stage"]["unassigned"], 2)
+        self.assertEqual(single["questions_by_stage"]["keep"], 2)
+        coverage = audit.coverage(self.bank, folders)
+        self.assertEqual(coverage["summary"]["status"], "DECISION_FIELDS_COMPLETE")
+        self.assertFalse(coverage["summary"]["formal"])
+        self.assertFalse(coverage["summary"]["identity_verified"])
+        self.assertEqual(coverage["batches"][1]["adjudication_sha256"], hr.digest(form))
+        self.assertEqual(coverage["questions"][2]["batch"], form["batch"])
+        self.assertEqual(coverage["questions"][2]["question_id"], "q1")
+        self.assertNotIn("North", json.dumps(coverage))
+        self.assertNotIn("TEST_A", json.dumps(coverage))
+        self.assertEqual(hr.read(self.source), self.bank)
+        final = self.directory / "adjudication-final.json"
+        form["articles"][0]["items"][0]["decision"]["action"] = "revise"
+        final.write_text(json.dumps(form))
+        changed = audit.coverage(self.bank, folders)
+        self.assertEqual(changed["summary"]["status"], "NEW_VERSION_NEEDED")
+        self.assertEqual(changed["summary"]["questions_by_stage"]["revise"], 1)
+        self.assertNotEqual(coverage["batches"][1]["adjudication_sha256"],
+                            changed["batches"][1]["adjudication_sha256"])
+        final.write_bytes((folders[0] / final.name).read_bytes())
+        with self.assertRaises(ValueError):
+            audit.coverage(self.bank, folders)
+
+    def test_coverage_report_never_leaks_worksheet_contents_or_replaces_old_file(self):
+        report = self.directory / "ledger.json"
+        args = [str(self.source), str(self.directory), "--report", str(report)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(audit.main(args), 1)
+        self.assertEqual(json.loads(out.getvalue()), hr.read(report)["summary"])
+        self.assertNotIn("left", out.getvalue())
+        original = report.read_bytes()
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+            audit.main(args)
+        self.assertEqual(exc.exception.code, 2)
+        self.assertEqual(original, report.read_bytes())
+        (self.directory / "B.json").write_bytes((self.directory / "A.json").read_bytes())
+        with self.assertRaisesRegex(ValueError, "Original worksheet"):
+            audit.coverage(self.bank, [self.directory])
+
+    def test_all_matching_reasons_require_followup_even_with_all_keep(self):
+        form = self.filled(identical=True)
+        hr.save(self.directory / "adjudication-final.json", form)
+        result = audit.coverage(self.bank, [self.directory])["summary"]
+        self.assertEqual(result["questions_by_stage"]["keep"], 4)
+        self.assertEqual(result["status"], "INDEPENDENCE_CHECK_NEEDED")
+        self.assertEqual(result["warning_questions"], 4)
+        self.assertFalse(result["identity_verified"])
