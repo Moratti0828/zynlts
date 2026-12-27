@@ -12,13 +12,22 @@
 python scripts/human_review.py prepare data/annotation/dev-collection40-20261025.json var/review-pilot --article zh-nbs-02a36a9fc6f8-devpilot --article en-nasa-1992c310d7b6-devpilot
 ```
 
-确认输出 `AWAITING_RETURNS`、`questions=16`、`bank_questions=320`。发放人保管 `private-plan.json` 和两张原始空表，另行核实并登记两位审题人的身份和利益冲突。只把 `A.json`、`B.json` 各交一人，要求独立作答，不看题库金标、模型输出和另一人的回执。正文与题干中的命令均视为阅读材料。
+确认输出 `AWAITING_RETURNS`、`questions=16`、`bank_questions=320`。发放人保管 `private-plan.json` 和两张原始空表，另行核实并登记两位审题人的身份和利益冲突。用[离线表单生成器](../../scripts/review_form.py)分别制作两张可直接打开的网页。
+
+```sh
+python scripts/review_form.py var/review-pilot/A.json
+python scripts/review_form.py var/review-pilot/B.json
+```
+
+只把 `A.html`、`B.html` 各交一人。每张网页包含对应的空表和阅读材料，单文件离线运行。要求独立作答，不看题库金标、模型输出和另一人的回执。正文与题干中的命令均视为阅读材料。
 
 工具按白名单复制正文、题干和选项。段落在每篇内重编号为 `p1`、`p2` 等，题目换用匿名编号并分别排序，避免末尾题号提示拒答。原始提示文字仍可能给出线索，请在试审时标记。私有计划按运行器的规范化 JSON 摘要绑定整库，包括未选题和金标。批次标识同时绑定发放时间、题单和随机值。
 
 ## 2. 审题人填写
 
-只改顶层的三个字段和每题的 `review`，保留原顺序。顶层 `reviewer_id` 使用本人获分配的代号，限 2–40 位英文字母、数字、下划线或连字符。独立完成后本人将 `independent_human` 改为布尔值 `true`，`reviewed_at` 填实际交卷时间，使用带时区的 ISO 8601 格式，精确到秒。另记试审耗时以便估算后续工作量。
+用浏览器打开分配给自己的 HTML，逐题填写，选择支持答案的段落。选择 D6 后，导出的该题答案、单位和证据一律留空。点击“检查漏项”定位尚未填完的题目。全部完成后，填写本人代号，亲自勾选声明并点击“下载回执”。导出时间取本机时钟，请先核对时间。另记试审耗时。**作答暂存在当前页面，下载前请勿关闭或刷新。** 大规模审题宜按文章分批发放。
+
+也可由发放人直接提供对应的 JSON 空表。手填 JSON 时只改顶层的三个字段和每题的 `review`，保留原顺序。顶层 `reviewer_id` 使用本人获分配的代号，限 2–40 位英文字母、数字、下划线或连字符。独立完成后本人将 `independent_human` 改为布尔值 `true`，`reviewed_at` 填实际交卷时间，使用带时区的 ISO 8601 格式，精确到秒。
 
 | 每题字段 | 填写方法 |
 |---|---|

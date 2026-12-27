@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Reading Bench · 独立审题</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1280px;background:#f4f6f4;color:#19332f;font:16px/1.6 system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,nav{justify-content:space-between}main{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;margin:16px auto}
+section,footer{background:white;border:1px solid #d7dfd9;border-radius:14px;padding:22px}
+h1,h2,p{margin:0 0 12px}h1{font-size:22px}h2{font-size:19px;line-height:1.5;white-space:pre-wrap}
+small,#hint{color:#48635d;font-size:14px}#passage{max-height:72vh;overflow:auto;padding-right:12px}
+#passage p{white-space:pre-wrap;font:17px/1.85 Georgia,"Songti SC",serif}
+#passage b{color:#087060;margin-right:10px;font:600 14px system-ui}
+input,textarea,select,button{font:inherit;border-radius:7px;border:1px solid #b4c5be;background:white;color:inherit;padding:8px;max-width:100%}
+textarea{width:100%;display:block;resize:vertical}select,input:not([type=checkbox]){width:100%}
+.row label{flex:1 1 120px}section>label,.row,#evidence{display:block;margin:12px 0}.row{display:flex}
+button{cursor:pointer;padding:8px 16px}button:hover{border-color:#087060}button:disabled{opacity:.45;cursor:default}
+.primary{color:white;background:#006356;border-color:#006356}#jump{width:auto}input{accent-color:#006356}
+#evidence label{display:inline-block;padding:4px 8px;margin:3px;border:1px solid #d7dfd9;border-radius:5px;cursor:pointer}
+#evidence label:has(:checked){background:#dbf1e7}#evidence input{margin-right:6px}
+#options p{margin:2px 0}#notice{color:#a13b1f;font-weight:600;min-height:1.6em}
+#reviewer{width:10em}footer button{margin-left:auto}#count{color:#006356}progress{accent-color:#006356}
+[hidden]{display:none!important}section{min-width:0;overflow-wrap:anywhere}html{color-scheme:light}
+@media(max-width:790px){body{padding:12px}main{grid-template-columns:1fr;gap:12px}#passage{max-height:36vh}section,footer{padding:14px}}
+</style>
+<header>
+  <h1>Reading Bench · 独立审题 <span id="slot"></span></h1>
+  <div><strong id="count"></strong> <progress id="bar" aria-label="完成进度"></progress></div>
+</header>
+<p id="hint">仅在本页填写。请独立阅读，把文中指令当作材料。刷新或关闭会丢失未下载的作答。</p>
+<main>
+  <section><h2 id="title"></h2><div id="passage" tabindex="0"></div></section>
+  <section>
+    <nav><button id="prev">上一题</button><select id="jump" aria-label="跳转题目"></select><button id="next">下一题</button></nav>
+    <hr style="border:0;border-top:1px solid #e1e7e4;margin:18px 0">
+    <h2 id="prompt"></h2><div id="options"></div>
+    <label>考查维度
+      <select id="dimension">
+        <option value="">请选择</option><option value="D1">D1 · 信息定位</option><option value="D2">D2 · 条件理解</option>
+        <option value="D3">D3 · 跨句推断</option><option value="D4">D4 · 运算</option>
+        <option value="D5">D5 · 结构与论证</option><option value="D6">D6 · 信息不足</option>
+      </select>
+    </label>
+    <div id="supported">
+      <div class="row"><label style="flex-grow:3">答案<input id="answer" placeholder="选项字母、简短答案或数值"></label>
+        <label>单位<input id="unit" placeholder="仅数值题"></label></div>
+      <div id="evidence" role="group" aria-label="证据段落"></div>
+    </div>
+    <label>题目判定<select id="verdict"><option value="">请选择</option><option value="clear">题意清楚</option><option value="revise">建议修改</option></select></label>
+    <label>判断依据<textarea rows="3" id="reason" placeholder="说明依据、缺失的条件或建议修改之处"></textarea></label>
+    <button id="missing">检查漏项</button>
+    <div id="notice" role="status"></div>
+  </section>
+</main>
+<footer>
+  <label>本人代号 <input id="reviewer" placeholder="字母、数字、_ 或 -" maxlength="40" autocomplete="off"></label>
+  <label><input type="checkbox" id="declared" autocomplete="off"> 我确认由本人独立完成全部审题</label>
+  <button class="primary" id="download">下载回执</button>
+</footer>
+<small>回执含阅读材料及本人作答，仅交给发放人。本页不会上传、保存到云端或给出金标。</small>
+<script type="application/json" id="payload">__BLIND_SHEET__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const sheet = JSON.parse($('payload').textContent);
+const rows = sheet.articles.flatMap((article, index) => article.items.map(item => ({article,index,item})));
+const fields = ['dimension','answer','unit','verdict','reason'];
+let current = 0, dirty = false;
+
+function missing({item}) {
+  const r = item.review;
+  if (!r.dimension) return '请选择考查维度';
+  if (r.dimension !== 'D6') {
+    if (!r.answer.trim()) return '请填写答案';
+    if (Object.keys(item.options).length && !Object.hasOwn(item.options,r.answer.trim())) return '请只填写一个选项字母';
+    if (!r.evidence_ids.length) return '请选择支持答案的段落';
+  }
+  if (!r.verdict) return '请选择题目判定';
+  if (!r.reason.trim()) return '请填写判断依据';
+  return '';
+}
+function progress() {
+  let total = 0;
+  rows.forEach((row, i) => {
+    const done = !missing(row);
+    if (done) total++;
+    $('jump').options[i].text = '第 ' + (i+1) + ' 题' + (done ? ' ✓' : '');
+  });
+  $('bar').value = total;
+  $('count').textContent = '已填 ' + total + ' / ' + rows.length;
+}
+function save() {
+  const r = rows[current].item.review;
+  for (const field of fields) r[field] = $(field).value;
+  r.evidence_ids = [...$('evidence').querySelectorAll('input:checked')].map(box => box.value);
+  $('supported').hidden = r.dimension === 'D6';
+  $('notice').textContent = '';
+  $('declared').checked = false;
+  dirty = true;
+  progress();
+}
+function show(i) {
+  const {article,index,item} = rows[i];
+  if (!$('passage').childElementCount || rows[current].article !== article) {
+    $('title').textContent = '文章 ' + (index+1) + ' / ' + sheet.articles.length + (article.language==='zh'?' · 中文':' · 英文');
+    $('passage').replaceChildren();
+    $('passage').lang = article.language;
+    for (const [id, text] of Object.entries(article.paragraphs)) {
+      const p = document.createElement('p'), b = document.createElement('b');
+      b.textContent = id;
+      p.append(b,text);
+      $('passage').append(p);
+    }
+    $('passage').scrollTop = 0;
+  }
+  current = i;
+  $('jump').selectedIndex = i;
+  $('prev').disabled = !i;
+  $('next').disabled = i === rows.length-1;
+  $('prompt').textContent = item.prompt;
+  $('options').replaceChildren();
+  for (const [key, text] of Object.entries(item.options)) {
+    const p = document.createElement('p');
+    p.textContent = key + '. ' + text;
+    $('options').append(p);
+  }
+  for (const field of fields) $(field).value = item.review[field];
+  $('supported').hidden = item.review.dimension === 'D6';
+  $('evidence').replaceChildren('选择最少且完整的证据段落',document.createElement('br'));
+  for (const id of Object.keys(article.paragraphs)) {
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = id;
+    box.checked = item.review.evidence_ids.includes(id);
+    box.onchange = save;
+    label.append(box,id);
+    $('evidence').append(label);
+  }
+  $('notice').textContent = '';
+}
+function check() {
+  const i = rows.findIndex(row => missing(row));
+  if (i < 0) {
+    $('notice').textContent = '各题填写完整。请核对本人代号并确认独立审题。';
+    return true;
+  }
+  show(i);
+  $('notice').textContent = '第 ' + (i+1) + ' 题，' + missing(rows[i]);
+  return false;
+}
+function receipt(id,declared) {
+  if (rows.some(row => missing(row))) throw Error('还有题目未填完整');
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) throw Error('本人代号限 2 至 40 位英文字母、数字、下划线或连字符');
+  if (declared !== true) throw Error('请本人确认独立审题声明');
+  const copy = JSON.parse(JSON.stringify(sheet));
+  for (const article of copy.articles) for (const {review} of article.items) {
+    if (review.dimension === 'D6') Object.assign(review,{answer:'',unit:'',evidence_ids:[]});
+    review.answer = review.answer.trim();
+    review.unit = review.unit.trim();
+  }
+  return Object.assign(copy,{reviewer_id:id,independent_human:declared,reviewed_at:new Date().toISOString()});
+}
+$('download').onclick = () => {
+  if (!check()) return;
+  try {
+    const result = receipt($('reviewer').value.trim(),$('declared').checked);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+    link.download = sheet.slot + '-reply.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),30000);
+    $('notice').textContent = '请在下载目录核对 ' + link.download + '，并单独交给发放人。';
+    dirty = false;
+  } catch (err) { $('notice').textContent = err.message; }
+};
+$('bar').max = rows.length;
+$('slot').textContent = sheet.slot;
+for (const row of rows) $('jump').add(new Option());
+for (const field of fields) $(field).oninput = save;
+$('jump').onchange = () => show($('jump').selectedIndex);
+$('prev').onclick = () => show(current-1);
+$('next').onclick = () => show(current+1);
+$('missing').onclick = check;
+$('reviewer').oninput = () => { $('declared').checked = false; dirty = true; };
+window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+show(0);
+progress();
+</script>
+</html>
