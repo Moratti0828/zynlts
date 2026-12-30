@@ -97,7 +97,22 @@ function checkStudioNav(h) {
 
 async function main() {
   let checks=0;
+  const landing=harness();
+  for (const hash of ['', '#overview', '#unknown']) {
+    landing.sandbox.location.hash=hash;
+    landing.api.readRoute(); await settle();
+    assert.equal(landing.api.state.route,'overview');
+    assert.match(landing.element('#navigation').innerHTML,/^<a [^>]*href="#overview"[^>]*aria-current="page"/);
+    assert.equal(landing.element('#page-label').textContent,'概览');
+    const home=landing.element('#main').innerHTML;
+    assert.match(home,/暂时无法核对历史实验/);
+    assert.match(home,/href="#demo"/);
+    assert.doesNotMatch(home,/4,054/);
+  }
+  assert.ok(landing.requests.every(r=>r.url==='/api/history' && (r.options.method||'GET')==='GET'));
+  checks++;
   const h=harness({token:'fixture-token'}), {api}=h;
+  h.sandbox.location.hash='#demo';
   api.readRoute(); await settle();
   assert.equal(api.state.route,'demo'); assert.equal(api.demo.presetId,'zh-quick'); assert.equal(api.demo.modelId,'baseline');
   assert.equal(launches(h).length,0); assert.equal(api.demoCanLaunch(),true); checks++;

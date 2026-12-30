@@ -48,6 +48,7 @@ def main(argv=None):
         ('demo-frontend', ['node', 'tests/test_live_demo_frontend.js']),
         ('reference-frontend', ['node', 'tests/test_public_reference_frontend.js']),
         ('methodology-frontend', ['node', 'tests/test_methodology_frontend.js']),
+        ('overview-frontend', ['node', 'tests/test_overview_frontend.js']),
         ('history-integrity', [sys.executable, 'scripts/verify_expansion_delivery_20261025.py']),
         ('peer-regression', [sys.executable, 'scripts/verify_peer.py']),
         ('shortcut-audit', [sys.executable, 'scripts/audit_shortcuts.py']),

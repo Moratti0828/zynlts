@@ -431,3 +431,239 @@ window.createMethodology = function ({api, esc, svg, markdown, state, render}) {
   }
   return {enter,view,action,clear};
 };
+
+/* Use the pinned deliveries for historical totals. Local runs and model availability
+   have different lifetimes and never enter the archive denominators. */
+window.createReadingOverview = function ({api, esc, date, number, svg, state, render, statusBadge, typeLabel}) {
+  const changedBank='dev-counterfactual-20261020';
+  const modelLabels={
+    'qwen25-7b':'Qwen2.5 · 7B', 'qwen25-15b':'Qwen2.5 · 1.5B', 'qwen25-3b':'Qwen2.5 · 3B',
+    'qwen25-14b':'Qwen2.5 · 14B', 'llama31-8b':'Llama 3.1 · 8B', 'mistral03-7b':'Mistral · 7B',
+    'gemma2-9b':'Gemma 2 · 9B','phi35-mini':'Phi-3.5 · Mini','yi15-6b':'Yi-1.5 · 6B','internlm25-7b':'InternLM2.5 · 7B'
+  };
+  let data=null, changed=null, error='', revision=0, measure='calls', grouping='source';
+  const active=()=>state.route==='overview';
+  const sum=(list,key)=>list.reduce((n,r)=>n+r[key],0);
+  function largestRuns(round) {
+    // In these sealed deliveries the largest run per bank covers the full bank.
+    // test_overview_coverage compares the keys against all 4,054 recorded attempts.
+    const best=new Map();
+    for (const r of round.runs) {
+      if (!best.has(r.bank_id) || best.get(r.bank_id).calls<r.calls) best.set(r.bank_id,r);
+    }
+    return best;
+  }
+  function breakdown(d) {
+    const [first,second]=d.rounds;
+    const complete=largestRuns(second);
+    const synthetic=complete.get(changedBank);
+    const sources=[['近期开发题',d.recent_questions], ['公开参考题',d.reference_questions], ['合成改文题',synthetic.calls]];
+    const total=sum(sources,1);
+    // The pilot's 16 article/question IDs are already in the October 20 development set.
+    const firstSet=largestRuns(first);
+    firstSet.delete('dev-pilot-v2');
+    const studies=[
+      ['10.20','多模型阅读测评',first.calls,sum([...firstSet.values()],'calls'),'#experiment:'+first.id],
+      ['10.25','模型与题库扩展',second.calls,total,'#experiment:'+second.id],
+      ...d.comparisons.map(c=>['12 月', c.id==='dev-pair-01'?'题面改写对照':'证据编号对照', c.calls,c.pairs,'/comparisons?study='+encodeURIComponent(c.id)])
+    ];
+    const models=new Map();
+    for (const row of d.rounds.flatMap(g=>g.runs)) {
+      const key=row.model_id==='internlm25-7b-official2024' ? 'internlm25-7b' : row.model_id;
+      models.set(key,(models.get(key)||0)+row.calls);
+    }
+    // The two December studies reused the same Qwen checkpoint.
+    models.set('qwen25-15b',(models.get('qwen25-15b')||0)+sum(d.comparisons,'calls'));
+    if (sum(studies,2)!==d.totals.calls || studies.length!==d.totals.studies ||
+        sum([...models],1)!==d.totals.calls || models.size!==d.base_models ||
+        sum([...complete.values()],'calls')!==total) throw new Error('归档统计与交付清单不一致。');
+    return {...d,complete,sources,total,studies,synthetic,models:[...models].sort((a,b)=>b[1]-a[1])};
+  }
+  function questionProfile() {
+    if (!changed || !data || !state.loaded) return null;
+    const seen=new Set(), languages={zh:0,en:0}, types={short:0,unanswerable:0,choice:0,numeric:0};
+    function add(article,q,kind,language) {
+      const key=JSON.stringify([article,q]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      languages[language]++;
+      types[kind]++;
+    }
+    for (const [key,run] of data.complete) {
+      if (key===changedBank) continue;
+      const bank=state.banks.find(b=>b.id===key);
+      if (!bank || bank.counts?.questions!==run.calls) return null;
+      for (const a of bank.articles) for (const q of a.questions) add(a.id,q.id,q.kind,a.language);
+    }
+    // The synthetic diagnostic is archived and not a live selectable bank.
+    for (const r of changed) add(r.article_id,r.question_id,r.kind,r.language);
+    if (seen.size!==data.total || languages.zh+languages.en!==data.total ||
+        Object.values(types).reduce((a,b)=>a+b,0)!==data.total) return null;
+    return {languages,types:[['短答题',types.short],['信息不足题',types.unanswerable],['选择题',types.choice],['数值题',types.numeric]]};
+  }
+  async function enter() {
+    const version=++revision;
+    error=''; data=null; grouping='source'; measure='calls';
+    try {
+      const directory=await api('/api/history');
+      if (version!==revision || !active()) return;
+      data=breakdown(directory);
+      if (!changed) {
+        // Only the optional type breakdown depends on this extra read.
+        render();
+        const r=data.synthetic;
+        try {
+          const run=await api('/api/history/'+encodeURIComponent(r.id));
+          if (version===revision && active() && run.id===r.id && run.results?.length===r.calls) {
+            changed=run.results.map(({article_id,question_id,kind,language})=>({article_id,question_id,kind,language}));
+          }
+        } catch { /* The verified directory and source split remain available. */ }
+      }
+    } catch (e) {
+      if (version===revision) error=e.message;
+    } finally {
+      if (version===revision && active()) render();
+    }
+  }
+  function clear() {
+    revision++; data=changed=null; error='';
+  }
+  function waves() {
+    const lines=Array.from({length:15},(_,i)=>
+      `<path d="M-20 ${98+i*3} C165 ${30+i*5}, 304 ${180-i*3}, 500 ${108+i*3} S825 ${38+6*i},1030 ${108-i*5}"/>`).join('');
+    return `<svg class="ov-wave" aria-hidden="true" viewBox="0 0 1000 140" preserveAspectRatio="none">
+      <g stroke="currentColor" stroke-width=".8" fill="none">${lines}</g></svg>`;
+  }
+  function headline(profile) {
+    const metrics=[
+      ['experiment','阅读测评',data.totals.studies,'轮','两轮模型测评 · 两组对照','rounds'],
+      ['models','基础模型',data.base_models,'款',data.configurations+' 种模型配置','models'],
+      ['library','去重题目',data.total,'道',profile?`中文 ${profile.languages.zh} · 英文 ${profile.languages.en}`:'按文章编号和题号去重','questions'],
+      ['overview','模型调用',data.totals.calls,'次','包含重复作答与响应错误','calls']
+    ];
+    return `<section class="ov-head" aria-label="已归档的阅读测评规模">${waves()}
+      ${metrics.map(([icon,label,n,unit,note,id])=>`<button type="button" data-ov="jump:${id}">
+        <span class="ov-label">${svg(icon)}${label}</span><span class="ov-figure"><b>${number(n)}</b> ${unit}</span>
+        <small>${note}</small></button>`).join('')}</section>`;
+  }
+  function switcher(title,options,value) {
+    return `<div class="ov-switch" role="group" aria-label="${title}">${options.map(([id,label])=>
+      `<button type="button" data-ov="${id}" aria-pressed="${value===id}">${label}</button>`).join('')}</div>`;
+  }
+  function rounds() {
+    const calls=measure==='calls', col=calls?2:3, max=Math.max(...data.studies.map(s=>s[col]));
+    return `<div class="ov-panel-head"><h2>实验轮次</h2>
+        ${switcher('按轮次统计',[['calls','调用次数'],['questions','覆盖题数']],measure)}</div>
+      <div class="ov-rounds">${data.studies.map(s=>`<a href="${s[4]}" class="ov-round">
+        <span class="ov-day">${s[0]}</span><strong>${s[1]}</strong>
+        <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+          <rect width="100" height="8" rx="2" fill="#edf0e9"/><rect width="${s[col]*100/max}" height="8" rx="2" fill="currentColor"/>
+        </svg><b>${number(s[col])} <small>${calls?'次':'题'}</small></b>${svg('arrow')}</a>`).join('')}</div>
+      <p class="ov-caption">${calls?'10 月共 '+data.totals.matrix_runs+' 次运行，12 月两组对照各有 32 对作答。':'同一题能在不同轮次复用，各轮覆盖题数有重叠。'}</p>`;
+  }
+  function distribution(profile) {
+    const showTypes=grouping==='types' && profile;
+    const entries=showTypes?profile.types:data.sources;
+    const palette=['#236c5f','#89b6a0','#d8a149','#8a91bb'];
+    let offset=0;
+    const arcs=entries.map(([,n],i)=>{
+      const portion=n*100/data.total, start=offset;
+      offset+=portion;
+      return `<circle cx="76" cy="76" r="61" fill="none" stroke="${palette[i]}" stroke-width="18" pathLength="100"
+        stroke-dasharray="${Math.max(.1,portion-.63)} ${100-portion+.63}" stroke-dashoffset="${-start}" transform="rotate(-90 76 76)"/>`;
+    }).join('');
+    return `<div class="ov-panel-head"><h2>题目分布</h2>
+        ${profile?switcher('题目分布维度',[['source','来源'],['types','题型']],grouping):''}</div>
+      <div class="ov-dist"><div class="ov-donut"><svg viewBox="0 0 152 152" aria-hidden="true">${arcs}</svg>
+          <div><b>${number(data.total)}</b><span>去重题数</span></div></div>
+        <dl>${entries.map(([label,n],i)=>`<div><dt><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="${palette[i]}"/></svg>${label}</dt>
+          <dd>${number(n)} <small>题</small></dd></div>`).join('')}</dl>
+      </div><p class="ov-caption">按文章 ID 和题号去重，含 8 道始终未获有效响应的题。</p>`;
+  }
+  function models() {
+    const peak=data.models[0][1];
+    return `<section class="ov-panel ov-models" id="ov-models" tabindex="-1"><div class="ov-panel-head">
+      <h2>各模型调用次数</h2><a href="#experiment:matrix">查看 10 月运行 ${svg('arrow')}</a></div>
+      <div class="ov-model-list">${data.models.map(([id,n])=>`<div class="ov-model">
+        <span>${esc(modelLabels[id]||id)}</span><svg viewBox="0 0 100 6" aria-hidden="true" preserveAspectRatio="none">
+        <rect width="100" height="6" rx="2" fill="#ebefe9"/><rect width="${n*100/peak}" height="6" rx="2" fill="currentColor"/></svg>
+        <b>${number(n)}</b></div>`).join('')}</div>
+      <p class="ov-caption">InternLM2.5 · 7B 合并两种配置。12 月两组均使用 Qwen2.5 · 1.5B。调用量只反映实验规模。</p></section>`;
+  }
+  function local() {
+    const completed=data.local.filter(r=>r.status==='completed').length;
+    const available=state.loaded && !state.errors.some(message=>message.startsWith('模型列表')) ?
+      number(state.models.filter(m=>m.available).length)+' 个模型可连接':'模型连接待核对';
+    return `<section class="ov-panel ov-local"><div class="ov-panel-head"><h2>本机测评</h2>
+      <a href="#experiment:local">全部本机运行 ${svg('arrow')}</a></div>
+      <p class="ov-note">${available} · 已完成 ${completed} / ${data.local.length} 次运行，单独统计</p>
+      ${data.local.length?data.local.slice(0,5).map(r=>`<a class="ov-run" href="#run:${esc(r.id)}">
+        <div><strong>${esc(r.model_name)}</strong><small>${date(r.created_at,true)} · ${esc(r.label)}</small></div>
+        ${statusBadge(r.status)}<span>${number(r.recorded)} / ${number(r.planned)} 题</span>${svg('arrow')}</a>`).join(''):
+        '<p class="ov-first">本机还没有运行记录。<a href="#demo">开始一次现场测评</a></p>'}
+    </section>`;
+  }
+  function resources() {
+    if (!state.loaded) return '<section class="ov-panel ov-note">正在读取本机材料…</section>';
+    const c=state.workspace?.counts, draft=state.workspace?.annotation_counts;
+    const articles=[...state.articles].sort((a,b)=>String(b.published_at).localeCompare(String(a.published_at)));
+    const types=new Map();
+    for (const a of articles) for (const q of a.questions||[]) {
+      const label=typeLabel(q.type||q.kind);
+      types.set(label,(types.get(label)||0)+1);
+    }
+    return `<section class="ov-panel ov-material"><div class="ov-panel-head"><h2>题库进度</h2>
+      <a href="#library:workspace">题库建设 ${svg('arrow')}</a></div>
+      ${c && draft?`<dl>${[['候选文章',c.total],['开发草稿',draft.articles],['人工复核',draft.human_reviewed_articles],['已冻结',draft.frozen_articles]].map(([label,n])=>
+        `<div><dt>${label}</dt><dd>${number(n)} <small>篇</small></dd></div>`).join('')}</dl>`:'<p class="ov-note">候选清单暂不可用</p>'}
+      <details><summary>演示材料 · ${number(articles.length)} 篇 · ${number([...types.values()].reduce((n,v)=>n+v,0))} 题</summary>
+        <p class="ov-note">${[...types].map(([k,n])=>esc(k)+' '+n).join('　')}</p>
+        ${articles.slice(0,3).map(a=>`<a href="#library:article:${encodeURIComponent(a.id)}">${esc(a.title)} · ${date(a.published_at)}</a>`).join('')}
+        <a href="#library">浏览演示题库 ${svg('arrow')}</a>
+      </details>
+      <details><summary>时间隔离与正式测评要求</summary>
+        <p>固定模型版本，核查文章首发是否晚于模型发布日期，再做无文章对照。日期门槛不能完全排除数据污染。正式设计含 20 篇开发材料和 100 篇隐藏测试材料，需独立人工审题、冻结后才可用于正式测评。</p>
+        <a href="#methodology">查看评价方法 ${svg('arrow')}</a></details>
+      </section>`;
+  }
+  function view() {
+    const head=`<div class="ov-heading"><h1>测评概览</h1><div>
+      <a href="#demo:custom" class="button button-secondary">${svg('experiment')}自选实验</a>
+      <a href="#demo" class="button button-primary">${svg('play')}现场演示</a></div></div>`;
+    if (error) return head+`<div role="alert" class="notice error">暂时无法核对历史实验。${esc(error)}
+        <button class="button button-secondary button-small" type="button" data-ov="retry">重新读取</button></div>`;
+    if (!data) return head+'<div class="loading-screen" role="status"><span class="spinner"></span>正在核对实验归档…</div>';
+    const profile=questionProfile();
+    return `<div class="ov-page">${head}${headline(profile)}
+      <div class="ov-columns">
+        <section class="ov-panel" id="ov-rounds" tabindex="-1">${rounds()}</section>
+        <section class="ov-panel" id="ov-questions" tabindex="-1">${distribution(profile)}</section>
+      </div>
+      ${models()}
+      <div class="ov-columns">${local()}${resources()}</div>
+      <div class="ov-bottom"><a href="#experiment">历史实验 ${svg('arrow')}</a><a href="#methodology">评价方法 ${svg('arrow')}</a></div>
+    </div>`;
+  }
+  function action(value) {
+    if (!active()) return;
+    if (value==='retry') { enter(); render(); return; }
+    if (!data) return;
+    const jump=value.startsWith('jump:');
+    const target=jump?value.slice(5):value;
+    const byRound=target==='rounds' || target==='calls' || (!jump && target==='questions');
+    const id=byRound?'rounds':target==='models'?'models':'questions';
+    const section=document.querySelector('#ov-'+id);
+    if (byRound) {
+      if (target!=='rounds') measure=target;
+      section.innerHTML=rounds();
+    } else if (id==='questions' && !jump) {
+      grouping=target;
+      section.innerHTML=distribution(questionProfile());
+    }
+    if (jump) {
+      section.focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+    } else section.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+  return {enter,view,action,clear};
+};

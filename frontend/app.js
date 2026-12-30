@@ -241,6 +241,7 @@
     renderAnswer: (run, row, i) => run.protocol === 'reading-experiment-v2'
       ? renderV2ResultForRun(run,row,i) : renderResult(row,i,run)
   });
+  const overview = window.createReadingOverview({api, esc, date, number, svg, state, render, statusBadge, typeLabel});
   const methodView = window.createMethodology?.({api, esc, svg, markdown, state, render});
   let routeRevision = 0;
   function positionArchive() {
@@ -251,7 +252,7 @@
     routeRevision++;
     const previous = state.route;
     const parts = location.hash.slice(1).split(':');
-    state.route = ['demo','archive','overview','library','workspace','experiment','v2experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'demo';
+    state.route = ['overview','demo','archive','library','workspace','experiment','v2experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'overview';
     state.routeId = parts.slice(1).join(':');
     if (state.route === 'library' && (parts[1] === 'workspace' || parts[1] === 'article')) {
       if (parts[1] === 'workspace') state.route = 'workspace';
@@ -274,12 +275,13 @@
       constrainV2Context();
     }
     if (previous === 'archive' && state.route !== 'archive' && !state.loaded) loadData();
+    if (state.route === 'overview') overview.enter();
     if (state.route === 'experiment') historyView?.enter(previous);
     if (state.route === 'methodology') methodView?.enter();
     if (previous === 'archive' || state.route === 'archive') updateConnection();
     if (state.route === 'archive' && !archiveState.data && !archiveState.loading) loadArchive();
     followLibraryLink();
-    if (['workspace','library','methodology'].includes(state.route) && previous !== state.route) {
+    if (['overview','workspace','library','methodology'].includes(state.route) && previous !== state.route) {
       window.scrollTo?.({top:0,behavior:'instant'});
     }
     stopPolling();
@@ -294,7 +296,7 @@
     if (state.route !== previous && ['demo','v2experiment','run'].includes(state.route)) window.scrollTo?.({top:0,behavior:'instant'});
   }
   function renderNavigation() {
-    const items = [['demo','现场演示'],['experiment','历史实验'],['overview','概览'],['library','题库'],['models','模型管理'],['methodology','评价方法']];
+    const items = [['overview','概览'],['demo','现场演示'],['experiment','历史实验'],['library','题库'],['models','模型管理'],['methodology','评价方法']];
     const active = state.route === 'run' ? (state.run?.protocol === 'reading-experiment-v2' ? 'demo' : 'experiment')
       : state.route === 'workspace' ? 'library' : state.route === 'archive' ? 'experiment' : state.route === 'v2experiment' ? 'demo' : state.route;
     $('#navigation').innerHTML = items.map(([key,label]) => `<a class="nav-item ${active === key ? 'active' : ''}" href="#${key}" ${active === key ? 'aria-current="page"' : ''}>${svg(key)}<span>${label}</span></a>`).join('');
@@ -303,8 +305,8 @@
   }
   function render() {
     renderNavigation();
-    if (!state.loaded && !['demo','v2experiment','archive','methodology'].includes(state.route) && !(state.route === 'experiment' && state.routeId !== 'legacy')) return;
-    const views = {demo:renderStudio,archive:renderArchive,overview:renderOverview,library:renderLibrary,workspace:renderWorkspace,experiment:state.routeId === 'legacy' ? renderExperiment : renderHistory,v2experiment:renderStudio,run:renderRun,models:renderModels,methodology:renderMethodology};
+    if (!state.loaded && !['overview','demo','v2experiment','archive','methodology'].includes(state.route) && !(state.route === 'experiment' && state.routeId !== 'legacy')) return;
+    const views = {demo:renderStudio,archive:renderArchive,overview:overview.view,library:renderLibrary,workspace:renderWorkspace,experiment:state.routeId === 'legacy' ? renderExperiment : renderHistory,v2experiment:renderStudio,run:renderRun,models:renderModels,methodology:renderMethodology};
     const browsing = state.route === 'workspace' || state.route === 'library';
     const focus = browsing && document.activeElement?.id === 'candidate-search' ? document.activeElement : null;
     const cursor = focus?.selectionStart;
@@ -511,19 +513,6 @@
       const config = r.config || {}; const sourceBank = r.snapshots?.bank || state.banks.find((b) => b.id === config.bank_id); const names = (r.summary || []).map((s) => s.model_name); const modelNames = names.length ? names : (config.model_ids || []).map((id) => state.models.find((m) => m.id === id)?.name || id);
       return `<tr><td><a class="run-title" href="#run:${esc(r.id)}">${esc(r.id)}</a><small>${r.protocol === 'reading-experiment-v2' ? 'v2 · ' + (isPublicReference(sourceBank) ? '公开历史参考' : config.allow_draft ? '开发诊断' : '冻结题库') : 'v1 · 历史评分'} · ${date(r.created_at,true)}</small></td><td>${statusBadge(r.status)}</td><td>${esc(modelNames.slice(0,2).join(' · ') || '—')}${modelNames.length > 2 ? `<small>共 ${modelNames.length} 个模型</small>` : ''}</td>${compact ? '' : `<td>${config.mode === 'no_context' ? '无文章对照' : '提供文章'}<small>${config.strict_time ? '开启时间门槛' : '关闭时间门槛'}</small></td>`}<td class="numeric">${number(r.progress?.done)} <span class="muted">/ ${number(r.progress?.total)}</span></td><td><a class="text-link" href="#run:${esc(r.id)}" aria-label="查看实验 ${esc(r.id)}">${svg('arrow')}</a></td></tr>`;
     }).join('')}</tbody></table></div>`;
-  }
-  function renderOverview() {
-    const totalQuestions = state.articles.reduce((n,a) => n + (a.questions?.length || 0),0);
-    const done = state.runs.filter((r) => r.status === 'completed').length;
-    const typeCounts = {};
-    state.articles.forEach((a) => a.questions?.forEach((q) => { typeCounts[q.type] = (typeCounts[q.type] || 0) + 1; }));
-    const newest = [...state.articles].sort((a,b) => String(b.published_at).localeCompare(String(a.published_at))).slice(0,3);
-    return `${heading('READING INTELLIGENCE LAB','阅读，理解，然后验证。','用近期文章，衡量模型的理解能力与证据意识。')}
-      <section class="hero"><div><span class="eyebrow">从真实文本，得到真实结果</span><h1>把“读懂”变成<br>可验证的证据。</h1><p>向模型提供文章，检查事实、推理与拒答表现。每个分数都能回到原始回答、标准答案和文章证据。</p><a class="button button-primary" href="#demo:custom">${svg('play')}进入自选实验 ${svg('arrow')}</a></div><div class="hero-diagram"><span class="diagram-label">时间隔离的实验设计</span><div class="timeline"><span class="timeline-point"></span><span class="timeline-event"><strong>模型发布</strong>锁定版本与日期</span><span class="timeline-line"></span><span class="timeline-event"><strong>文章发布</strong>选择更新的文本</span><span class="timeline-line"></span><span class="timeline-event"><strong>现场测评</strong>保存逐题证据</span></div><p>发布日可作为训练完成的保守上界；<br>通过日期门槛仍不等于完全排除数据污染。</p></div></section>
-      <div class="stat-grid">${stat('演示文章',number(state.articles.length),'示例标注仍需独立人工复核','library','篇')}${stat('演示问题',number(totalQuestions),'含参考答案与原文证据','methodology','题')}${stat('已连接模型',number(state.models.filter((m) => m.available).length),`共配置 ${state.models.length} 个模型`,'models','个')}${stat('已完成实验',number(done),`共保存 ${state.runs.length} 次实验记录`,'experiment','次')}</div>
-      <div class="notice corpus-progress"><div><strong>双语题库建设：${number(state.workspace?.counts?.downloaded)} 篇候选正文可供核对</strong><p>目标 120 篇，中英文各 60 篇；20 篇开发集、100 篇正式测试集。当前人工复核 ${number(state.workspace?.counts?.states?.human_reviewed)} 篇，冻结 ${number(state.workspace?.counts?.states?.frozen)} 篇。</p></div><a class="button button-small button-secondary" href="#library:workspace">查看题库建设 ${svg('arrow')}</a></div>
-      <div class="two-column"><section><div class="section-heading"><h2>最近的实验</h2><a class="text-link" href="#experiment">查看全部 ${svg('arrow')}</a></div><div class="panel" style="padding:8px 10px">${runRows(state.runs.slice(0,5),true)}</div></section><section><div class="section-heading"><h2>题库来源</h2><span class="muted">按网页发布日期</span></div><div class="panel">${newest.length ? newest.map((a) => `<div class="source-row"><a href="${demoArticleUrl(a.id)}">${esc(a.title)}</a><div class="meta"><span>${esc(a.source_name || '未声明来源')}</span><span>${date(a.published_at)}</span><span>${a.questions?.length || 0} 题</span></div></div>`).join('') : empty('还没有文章','导入包含标准答案和证据的文章，建立可核查的题库。','','library')}</div></section></div>
-      ${Object.keys(typeCounts).length ? `<div class="section-heading" style="margin-top:29px;margin-bottom:0"><h2>问题能力覆盖</h2><span class="muted">题库实际分布</span></div><div class="coverage">${Object.entries(typeCounts).map(([type,n]) => `<div class="coverage-item"><span>${esc(typeLabel(type))}</span><strong>${n}<span class="small muted"> 题</span></strong></div>`).join('')}</div>` : ''}`;
   }
   const demoArticleUrl = id => '#library:article:' + encodeURIComponent(id);
   const candidateUrl = id => '#library:workspace:' + encodeURIComponent(id);
@@ -1207,6 +1196,8 @@
     } catch (error) { toast(`导入失败：${error.message}`,true); }
   }
   main.addEventListener('click', async (event) => {
+    const overviewAction = event.target.closest('[data-ov]');
+    if (overviewAction) { overview.action(overviewAction.dataset.ov); return; }
     const methodAction = event.target.closest('[data-method]');
     if (methodAction) { methodView?.action(methodAction.dataset.method); return; }
     const historyAction = event.target.closest('[data-hist]');
@@ -1362,6 +1353,8 @@
     // An archive or directory cached under the previous token must never be reused.
     archiveState.generation++;
     Object.assign(archiveState, {data:null, loading:false, error:''});
+    overview.clear();
+    if (state.route === 'overview') overview.enter();
     historyView?.clear();
     methodView?.clear();
     if (state.route === 'methodology') methodView?.enter();
