@@ -230,3 +230,204 @@ window.createReadingHistory = function ({api, esc, date, number, svg, renderAnsw
   }
   return {enter,view,diagnostics,action,change,clear};
 };
+
+// Use the published scores, without sending prompts or grading responses in the browser.
+window.createMethodology = function ({api, esc, svg, markdown, state, render}) {
+  const study = 'dev-id-02';
+  const articleLabels = {
+    'zh-nbs':'早稻产量', 'en-nasa':'机翼测试', 'zh-cas':'激子发射', 'en-census':'家庭收入'
+  };
+  const types = {choice:'选择题',short:'短答题',numeric:'数值题',unanswerable:'信息不足题'};
+  const verdicts = {
+    joint:['联合正确','✓'], answer:['仅答案正确','◐'], missed:['答案未命中','×'],
+    refused:['正确拒答','✓'], unknown:['信息不足仍作答','–'], invalid:['响应错误','!']
+  };
+  const dimensions = [
+    ['D1','事实定位','从原文找到人物、事件或已给出的数字。','<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/>'],
+    ['D2','语义与条件','识别指代、否定和条件，分清谁比谁高。','<path d="M3 5h18M3 10h8M15 10h6M3 16h18M3 20h14"/><rect x="2" y="8" width="10" height="5" rx="1"/>'],
+    ['D3','跨段推理','组合至少两处依据，检验完整的推理链。','<circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="12" cy="19" r="3"/><path d="M6 9l5 7m7-7-5 7"/>'],
+    ['D4','数量与时间','先找数据，再按题意计算、比较或排序。','<path d="M3 21h18M5 17v-5h3v5zm6 0V7h3v10zm6 0V3h3v14z"/>'],
+    ['D5','主旨与论证','区分论点和论据，判断段落如何支撑主旨。','<rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v5M5 16v-3h14v3"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/>'],
+    ['D6','信息边界','缺关键条件时应拒答。原文能反驳错误前提时，应据文回答。','<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5zM8 12h8"/>']
+  ];
+  let data=null, error='', loading=false, generation=0, arm='B', selected=9;
+  const isUnknown = p => p.kind==='unanswerable';
+  function verdict(p) {
+    const score=p[arm].score;
+    if (score.error) return 'invalid';
+    if (isUnknown(p)) return score.refused_correctly ? 'refused' : 'unknown';
+    return score.joint ? 'joint' : score.correct ? 'answer' : 'missed';
+  }
+  async function enter() {
+    if (loading || data) return;
+    const version=++generation;
+    loading=true; error='';
+    try {
+      const archive=await api('/api/archive/paired/'+study);
+      if (version!==generation) return;
+      if (archive.design?.protocol!=='DEV-ID-02' || !archive.pairs?.length ||
+          !archive.pairs.some(p=>p.index===selected)) throw new Error('对照归档版本不匹配。');
+      data=archive;
+    } catch (e) {
+      if (version===generation) error=e.message;
+    } finally {
+      if (version===generation) {
+        loading=false;
+        if (state.route==='methodology') render();
+      }
+    }
+  }
+  function clear() {
+    generation++; data=null; error=''; loading=false;
+  }
+  function ring(hits,total) {
+    const pc=100*hits/total;
+    return `<div class="score-ring">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <circle cx="80" cy="80" r="67" fill="none" stroke="#41615b" stroke-width="11"/>
+        <circle cx="80" cy="80" r="67" fill="none" stroke="#bce5b9" stroke-width="11" pathLength="100"
+          stroke-dasharray="${pc} 100" transform="rotate(-90 80 80)" />
+        <circle cx="80" cy="80" r="67" fill="none" stroke="#1a413d" stroke-width="12" pathLength="${total}"
+          stroke-dasharray=".035 .965" transform="rotate(-90 80 80)" />
+      </svg><div><strong>${Number(pc.toFixed(1))}<small>%</small></strong><span>联合正确</span></div></div>`;
+  }
+  function marks() {
+    const known=data.pairs.filter(p=>!isUnknown(p));
+    const hits=known.filter(p=>p[arm].score.joint).length;
+    const correct=data.pairs.filter(p=>p[arm].score.correct).length;
+    const refused=data.pairs.filter(p=>isUnknown(p) && p[arm].score.refused_correctly).length;
+    const label=arm==='B'?'限定原文编号':'自由填写编号';
+    const articles=[...new Set(data.pairs.map(p=>p.article))];
+    const item=p=>{
+      const kind=verdict(p), [text,symbol]=verdicts[kind];
+      const caption=`第 ${p.index} 题 · ${text} · ${p[arm].task}`;
+      return `<button type="button" class="score-dot dot-${kind}" aria-label="${esc(caption)}" title="${esc(caption)}"
+        aria-pressed="${selected===p.index}" data-method="pair:${p.index}">${symbol}</button>`;
+    };
+    const row=id=>{
+      const name=articleLabels[id.split('-').slice(0,2).join('-')] || id;
+      return `<div class="score-row"><span title="${esc(data.articles[id].title)}">${esc(name)}</span>
+        ${data.pairs.filter(p=>p.article===id).map(item).join('')}</div>`;
+    };
+    const legend=Object.entries(verdicts).map(([k,[text,symbol]])=>{
+      const n=data.pairs.filter(p=>verdict(p)===k).length;
+      return n ? `<span><i class="dot-${k}">${symbol}</i>${text} ${n}</span>` : '';
+    }).join('');
+    return `<section class="score-board" aria-label="真实作答示例">
+      <div class="score-overview">
+        <span>${arm} 组 · ${label}</span>${ring(hits,known.length)}
+        <dl><div><dt>严格答案</dt><dd>${correct}/${data.pairs.length}</dd></div>
+          <div><dt>答案和证据都正确</dt><dd>${hits}/${known.length}</dd></div>
+          <div><dt>正确拒答</dt><dd>${refused}/${data.pairs.length-known.length}</dd></div></dl>
+      </div>
+      <div class="score-matrix">
+        <div class="score-controls"><h2>逐题判分</h2><div role="group" aria-label="选择对照条件">
+          ${['A','B'].map(k=>`<button type="button" data-method="arm:${k}" aria-pressed="${arm===k}">${k} ${k==='A'?'自由填写':'限定编号'}</button>`).join('')}
+        </div></div>
+        <p>每格是一道题。点击方格查看答案、证据和得分。</p>
+        <div class="score-grid">
+          <div class="score-row score-heading"><span></span><b>可答题</b><b>信息不足</b></div>
+          ${articles.map(row).join('')}
+        </div>
+        <div class="score-key">${legend}</div>
+      </div></section>`;
+  }
+  function example() {
+    const pair=data.pairs.find(p=>p.index===selected);
+    const item=pair[arm], score=item.score, a=item.answer, source=data.articles[pair.article];
+    const unanswerable=isUnknown(pair);
+    const given=!a ? (item.issue || '响应不可解析') : a.abstain ? '拒答' : [a.answer,a.unit].filter(t=>t!=='' && t!=null).join(' ') || '未提供答案';
+    const ids=a?.evidence_ids || [];
+    const idsOf = chain=>chain.map(id=>`<code>${esc(id)}</code>`).join(' + ') || '无';
+    const support=pair.chains.map(idsOf).join(' 或 ');
+    const scorePill=(name,n)=>`<span class="mark-value ${n?'is-right':''}">${name} <b>${n ? 1 : 0}</b></span>`;
+    const formula=unanswerable ? scorePill('正确拒答',score.refused_correctly)
+      : scorePill('答案',score.correct)+' × '+scorePill('证据',item.evidence_exact)+' = '+scorePill('联合',score.joint);
+    const note=score.error?'响应未通过格式检查，本题计零，仍计入分母。':unanswerable?
+      '信息不足题单独评价拒答，不计入可答题的联合正确率。':
+      !score.correct?'答案未满足严格判分要求。数值题还需核对单位与容差。':
+      item.evidence_exact?'答案正确，引用的编号也与一组完整参考证据一致。':'答案正确，但段落编号没有完整匹配参考证据。';
+    const refs=new Set([...pair.chains.flat(),...ids]);
+    const text=source.paragraphs.filter(p=>refs.has(p.id)).map(p=>
+      `<div class="score-passage"><code>${esc(p.id)}</code><p>${esc(p.text)}</p></div>`).join('');
+    return `<section class="score-example" aria-live="polite">
+      <div class="score-case-top"><span>第 ${pair.index} 题　·　${esc(types[pair.kind])}　·　${esc(source.title)}</span>
+        <div class="score-formula">${formula}</div></div>
+      <h3>${esc(item.task)}</h3>
+      <div class="score-comparison">
+        <div><h4>${arm} 组回答</h4><strong>${esc(given)}</strong><div>引用　${idsOf(ids)}</div></div>
+        <div><h4>参考答案</h4><strong>${esc(pair.reference)}</strong><div>依据　${unanswerable?'信息不足':support}</div></div>
+      </div>
+      <p class="score-note">${note}</p>
+      <details><summary>查看相关原文与模型原始输出</summary>${text}<pre>${esc(item.raw)}</pre></details>
+    </section>`;
+  }
+  function rules() {
+    const intro=state.methodology || '服务端方法文档暂未提供，请检查 /api/methodology。';
+    const sections=intro.split(/^##\s+/m);
+    return `<section class="method-dims"><h2>六个阅读维度</h2>
+      <div class="method-icons">${dimensions.map(([id,name,note,shape])=>`<article>
+        <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>
+        <div><h3><small>${id}</small>${name}</h3><p>${note}</p></div></article>`).join('')}</div>
+      <p class="method-footnote">D1–D5 分别按文章平均，再对五个维度等权平均得到补充指标 U。缺任一维度就不算 U。D6 单独报告。</p>
+      </section>
+      <section class="method-rules" id="method-rules">
+        <h2>评分细则与适用范围</h2>
+        <details><summary>答案、证据与联合正确率</summary>
+          <p>选择题核对选项，短答题按允许的答案表达计算精确匹配（EM），数值题核对数值、单位和容差。答案词元 F1 描述部分重合，无法判断词序、关系或否定。</p>
+          <p>v2 将模型引用的段落编号集与参考证据组逐一比较。完整匹配任一组时 E = 1，其余为 0。答案严格正确时 A = 1。可答题逐题计算联合成功 J = A × E，段落 F1 另报。引用正确也无法证明模型内部的推理过程。</p>
+          <p>选择、短答、数值的任务指标分开报告，中英文也分开报告。联合成功与 U 均为本项目补充指标。历史 v1 按原评分版本复核，原文引用的词元重合与 v2 段落匹配分开解读。</p>
+        </details>
+        <details><summary>拒答、失败与置信度</summary>
+          <p>信息不足题报告正确拒答率和实质误答率，可答题另报错误拒答与作答覆盖率。格式错误、请求失败和未完成项保留在计划分母里，不能当作正确拒答。</p>
+          <p>Brier 分数取有效置信度与答案正确标记之差的平方均值，越低越好，同时报告有效样本数。用时、P95、调用失败率和词元用量分别观察，受语言、硬件和负载影响。</p>
+        </details>
+        <details><summary>材料审核、时间隔离与对照条件</summary>
+          <p>正式设计含 20 篇开发材料和 100 篇隐藏测试材料。当前公开的 40 篇开发材料只作诊断，隐藏集尚未冻结。正式评测需要独立双人审题和冻结版本。</p>
+          <p>固定模型版本并核验发布日期早于文章，结合无文章对照、首发核查、转载排查和实体记忆检查。无文章时答对，仍可能来自常识或猜测，不能单独据此断定训练污染。</p>
+          <a href="#library:workspace">查看题库建设</a>
+        </details>
+        <details id="method-source"><summary>完整方法文档与参考资料</summary>
+          <div class="markdown">${markdown(sections[0])}${sections.slice(1).map(block=>{
+            const [title,...body]=block.split('\n');
+            return `<details><summary>${esc(title)}</summary>${markdown(body.join('\n'))}</details>`;
+          }).join('')}</div>
+        </details>
+      </section>`;
+  }
+  function content() {
+    if (error) return `<div class="notice error" role="alert">示例读取失败。${esc(error)}
+      <button type="button" class="button button-small button-secondary" data-method="retry">重新读取</button></div>`;
+    if (!data) return '<div class="loading-screen" role="status">正在核对同题对照记录…</div>';
+    return marks()+example()+`<div class="method-source"><span>DEV-ID-02 · ${esc(data.design.model)} · 4 篇开发材料，仅供诊断</span>
+      <a href="/comparisons?study=dev-id-02">查看完整对照 ${svg('arrow')}</a></div>`;
+  }
+  function view() {
+    return `<div class="method-page"><div class="bank-title"><h1>评价方法</h1>
+      <button type="button" class="button button-small button-secondary" data-method="rules">${svg('methodology')}评分细则</button></div>
+      <p class="method-lead">用 32 道开发题演示判分。可答题核对答案和证据，信息不足题单独看拒答。</p>
+      <div id="method-study">${content()}</div>${rules()}</div>`;
+  }
+  function action(value) {
+    if (value==='rules') {
+      const section=document.querySelector('#method-rules');
+      const first=section.querySelector('details');
+      first.open=true;
+      first.querySelector('summary').focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+      return;
+    }
+    if (value==='retry') { enter(); render(); return; }
+    if (!data) return;
+    const [key,choice]=value.split(':');
+    if (key==='arm' && ['A','B'].includes(choice)) arm=choice;
+    else if (key==='pair' && data.pairs.some(p=>p.index===Number(choice))) selected=Number(choice);
+    else return;
+    const studyNode=document.querySelector('#method-study');
+    if (studyNode) {
+      studyNode.innerHTML=content();
+      studyNode.querySelector('[data-method="'+value+'"]')?.focus({preventScroll:true});
+    }
+  }
+  return {enter,view,action,clear};
+};

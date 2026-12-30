@@ -38,7 +38,7 @@
   const isActive = (run) => ['queued', 'running'].includes(run?.status);
   const statusBadge = (status) => `<span class="badge ${status === 'completed' ? 'badge-success' : ['running','queued'].includes(status) ? 'badge-running' : ['failed','interrupted'].includes(status) ? 'badge-danger' : 'badge-neutral'}"><span class="badge-dot"></span>${esc(statusNames[status] || status || '未知')}</span>`;
   const modelBadge = (m) => `<span class="badge ${m.available ? 'badge-success' : 'badge-neutral'}"><span class="badge-dot"></span>${m.available ? '可调用' : '未连接'}</span>`;
-  const state = {health:null, models:[], articles:[], runs:[], methodology:'', workspace:null, candidateLanguage:'all', candidateProvider:'all', selectedCandidate:'', candidateDetail:null, candidateLoading:false, candidateError:'', loaded:false, errors:[], route:'overview', routeId:'', search:'', selectedArticle:'', selectedModels:new Set(), selectedArticles:new Set(), config:{mode:'with_context',strict_time:true,question_limit:4,temperature:0,max_tokens:512}, run:null, resultModel:'all', resultView:'all', busy:false, runLoading:false, runError:'', openDetails:new Set()};
+  const state = {health:null, models:[], articles:[], runs:[], methodology:'', workspace:null, candidateLanguage:'all', candidateProvider:'all', candidateDrafts:false, candidateQuery:'', selectedCandidate:'', candidateDetail:null, candidateLoading:false, candidateError:'', loaded:false, errors:[], route:'overview', routeId:'', search:'', selectedArticle:'', selectedModels:new Set(), selectedArticles:new Set(), config:{mode:'with_context',strict_time:true,question_limit:4,temperature:0,max_tokens:512}, run:null, resultModel:'all', resultView:'all', busy:false, runLoading:false, runError:'', openDetails:new Set()};
   Object.assign(state, {banks:[],bank:null,bankId:'',bankLoading:false,bankError:'',v2Article:'',v2Models:new Set(),v2Articles:new Set(),v2Exact:false,v2Pairs:new Set(),v2PickerArticle:'',v2DraftAccepted:false,resultLanguage:'all',v2Config:{mode:'with_context',strict_time:true,strict_budget:false,question_limit:16,temperature:0,max_tokens:512,num_ctx:8192,bootstrap_repetitions:200}});
   const demo = {data:null,connected:false,loading:false,error:'',modelId:'',presetId:'',language:'zh',count:1,starting:false,requestId:'',pending:false,run:null,runId:'',runError:'',runLoading:false,lastRead:null};
   let demoPollTimer = null;
@@ -212,6 +212,7 @@
     if (!state.selectedArticle && state.articles.length) state.selectedArticle = state.articles[0].id;
     if (!state.selectedArticles.size && state.articles.length) state.selectedArticles.add(state.articles[0].id);
     state.loaded = true;
+    followLibraryLink();
     updateConnection(); render();
     if (state.route === 'run' && state.routeId) loadRun(state.routeId);
     if (state.route === 'workspace') selectWorkspaceCandidate();
@@ -240,6 +241,7 @@
     renderAnswer: (run, row, i) => run.protocol === 'reading-experiment-v2'
       ? renderV2ResultForRun(run,row,i) : renderResult(row,i,run)
   });
+  const methodView = window.createMethodology?.({api, esc, svg, markdown, state, render});
   let routeRevision = 0;
   function positionArchive() {
     if (state.routeId === 'errors') window.scrollTo?.({top:0,behavior:'instant'});
@@ -251,6 +253,10 @@
     const parts = location.hash.slice(1).split(':');
     state.route = ['demo','archive','overview','library','workspace','experiment','v2experiment','run','models','methodology'].includes(parts[0]) ? parts[0] : 'demo';
     state.routeId = parts.slice(1).join(':');
+    if (state.route === 'library' && (parts[1] === 'workspace' || parts[1] === 'article')) {
+      if (parts[1] === 'workspace') state.route = 'workspace';
+      state.routeId = parts.slice(2).join(':');
+    }
     // The diagnostic tab reads the sealed bundle independently, including for old bookmarks.
     if (state.route === 'experiment' && parts[1] === 'errors') {
       state.route = 'archive';
@@ -269,10 +275,13 @@
     }
     if (previous === 'archive' && state.route !== 'archive' && !state.loaded) loadData();
     if (state.route === 'experiment') historyView?.enter(previous);
+    if (state.route === 'methodology') methodView?.enter();
     if (previous === 'archive' || state.route === 'archive') updateConnection();
     if (state.route === 'archive' && !archiveState.data && !archiveState.loading) loadArchive();
-    if (state.route === 'library' && state.routeId) state.selectedArticle = state.routeId;
-    if (state.route === 'workspace' && state.routeId) state.selectedCandidate = state.routeId;
+    followLibraryLink();
+    if (['workspace','library','methodology'].includes(state.route) && previous !== state.route) {
+      window.scrollTo?.({top:0,behavior:'instant'});
+    }
     stopPolling();
     stopDemoPolling();
     if (state.route !== 'run') { state.run = null; state.runError = ''; }
@@ -285,18 +294,37 @@
     if (state.route !== previous && ['demo','v2experiment','run'].includes(state.route)) window.scrollTo?.({top:0,behavior:'instant'});
   }
   function renderNavigation() {
-    const items = [['demo','现场演示'],['experiment','历史实验'],['overview','概览'],['library','演示题库'],['workspace','题库建设'],['models','模型管理'],['methodology','评价方法']];
+    const items = [['demo','现场演示'],['experiment','历史实验'],['overview','概览'],['library','题库'],['models','模型管理'],['methodology','评价方法']];
     const active = state.route === 'run' ? (state.run?.protocol === 'reading-experiment-v2' ? 'demo' : 'experiment')
-      : state.route === 'archive' ? 'experiment' : state.route === 'v2experiment' ? 'demo' : state.route;
+      : state.route === 'workspace' ? 'library' : state.route === 'archive' ? 'experiment' : state.route === 'v2experiment' ? 'demo' : state.route;
     $('#navigation').innerHTML = items.map(([key,label]) => `<a class="nav-item ${active === key ? 'active' : ''}" href="#${key}" ${active === key ? 'aria-current="page"' : ''}>${svg(key)}<span>${label}</span></a>`).join('');
     $('#page-label').textContent = state.route === 'run' ? '实验详情' : items.find(([key]) => key === active)?.[1] || '概览';
     document.title = `${$('#page-label').textContent} · 阅见 Reading Bench`;
   }
   function render() {
     renderNavigation();
-    if (!state.loaded && !['demo','v2experiment','archive'].includes(state.route) && !(state.route === 'experiment' && state.routeId !== 'legacy')) return;
+    if (!state.loaded && !['demo','v2experiment','archive','methodology'].includes(state.route) && !(state.route === 'experiment' && state.routeId !== 'legacy')) return;
     const views = {demo:renderStudio,archive:renderArchive,overview:renderOverview,library:renderLibrary,workspace:renderWorkspace,experiment:state.routeId === 'legacy' ? renderExperiment : renderHistory,v2experiment:renderStudio,run:renderRun,models:renderModels,methodology:renderMethodology};
+    const browsing = state.route === 'workspace' || state.route === 'library';
+    const focus = browsing && document.activeElement?.id === 'candidate-search' ? document.activeElement : null;
+    const cursor = focus?.selectionStart;
+    const list = browsing && $('.article-list');
+    const y = list?.scrollTop || 0;
     main.innerHTML = (['demo','archive'].includes(state.route) ? '' : globalErrors()) + views[state.route]();
+    if (browsing) {
+      const next = $('.article-list'), selected = $('.article-list-button.active');
+      if (next) {
+        next.scrollTop = y;
+        if (selected && next.scrollHeight > next.clientHeight) {
+          const offset = selected.getBoundingClientRect().top - next.getBoundingClientRect().top;
+          if (offset < 0 || offset + selected.offsetHeight > next.clientHeight) next.scrollTop += offset;
+        }
+      }
+      if (focus) {
+        const input = $('#candidate-search');
+        input?.focus({preventScroll:true}); input?.setSelectionRange(cursor,cursor);
+      }
+    }
   }
   function demoStorageKey() { return `reading-bench-live-demo:${location.origin}`; }
   function rememberDemo() {
@@ -493,22 +521,100 @@
     return `${heading('READING INTELLIGENCE LAB','阅读，理解，然后验证。','用近期文章，衡量模型的理解能力与证据意识。')}
       <section class="hero"><div><span class="eyebrow">从真实文本，得到真实结果</span><h1>把“读懂”变成<br>可验证的证据。</h1><p>向模型提供文章，检查事实、推理与拒答表现。每个分数都能回到原始回答、标准答案和文章证据。</p><a class="button button-primary" href="#demo:custom">${svg('play')}进入自选实验 ${svg('arrow')}</a></div><div class="hero-diagram"><span class="diagram-label">时间隔离的实验设计</span><div class="timeline"><span class="timeline-point"></span><span class="timeline-event"><strong>模型发布</strong>锁定版本与日期</span><span class="timeline-line"></span><span class="timeline-event"><strong>文章发布</strong>选择更新的文本</span><span class="timeline-line"></span><span class="timeline-event"><strong>现场测评</strong>保存逐题证据</span></div><p>发布日可作为训练完成的保守上界；<br>通过日期门槛仍不等于完全排除数据污染。</p></div></section>
       <div class="stat-grid">${stat('演示文章',number(state.articles.length),'示例标注仍需独立人工复核','library','篇')}${stat('演示问题',number(totalQuestions),'含参考答案与原文证据','methodology','题')}${stat('已连接模型',number(state.models.filter((m) => m.available).length),`共配置 ${state.models.length} 个模型`,'models','个')}${stat('已完成实验',number(done),`共保存 ${state.runs.length} 次实验记录`,'experiment','次')}</div>
-      <div class="notice corpus-progress"><div><strong>双语题库建设：${number(state.workspace?.counts?.downloaded)} 篇候选正文可供核对</strong><p>目标 120 篇，中英文各 60 篇；20 篇开发集、100 篇正式测试集。当前人工复核 ${number(state.workspace?.counts?.states?.human_reviewed)} 篇，冻结 ${number(state.workspace?.counts?.states?.frozen)} 篇。</p></div><a class="button button-small button-secondary" href="#workspace">查看题库建设 ${svg('arrow')}</a></div>
-      <div class="two-column"><section><div class="section-heading"><h2>最近的实验</h2><a class="text-link" href="#experiment">查看全部 ${svg('arrow')}</a></div><div class="panel" style="padding:8px 10px">${runRows(state.runs.slice(0,5),true)}</div></section><section><div class="section-heading"><h2>题库来源</h2><span class="muted">按网页发布日期</span></div><div class="panel">${newest.length ? newest.map((a) => `<div class="source-row"><a href="#library:${esc(a.id)}">${esc(a.title)}</a><div class="meta"><span>${esc(a.source_name || '未声明来源')}</span><span>${date(a.published_at)}</span><span>${a.questions?.length || 0} 题</span></div></div>`).join('') : empty('还没有文章','导入包含标准答案和证据的文章，建立可核查的题库。','','library')}</div></section></div>
+      <div class="notice corpus-progress"><div><strong>双语题库建设：${number(state.workspace?.counts?.downloaded)} 篇候选正文可供核对</strong><p>目标 120 篇，中英文各 60 篇；20 篇开发集、100 篇正式测试集。当前人工复核 ${number(state.workspace?.counts?.states?.human_reviewed)} 篇，冻结 ${number(state.workspace?.counts?.states?.frozen)} 篇。</p></div><a class="button button-small button-secondary" href="#library:workspace">查看题库建设 ${svg('arrow')}</a></div>
+      <div class="two-column"><section><div class="section-heading"><h2>最近的实验</h2><a class="text-link" href="#experiment">查看全部 ${svg('arrow')}</a></div><div class="panel" style="padding:8px 10px">${runRows(state.runs.slice(0,5),true)}</div></section><section><div class="section-heading"><h2>题库来源</h2><span class="muted">按网页发布日期</span></div><div class="panel">${newest.length ? newest.map((a) => `<div class="source-row"><a href="${demoArticleUrl(a.id)}">${esc(a.title)}</a><div class="meta"><span>${esc(a.source_name || '未声明来源')}</span><span>${date(a.published_at)}</span><span>${a.questions?.length || 0} 题</span></div></div>`).join('') : empty('还没有文章','导入包含标准答案和证据的文章，建立可核查的题库。','','library')}</div></section></div>
       ${Object.keys(typeCounts).length ? `<div class="section-heading" style="margin-top:29px;margin-bottom:0"><h2>问题能力覆盖</h2><span class="muted">题库实际分布</span></div><div class="coverage">${Object.entries(typeCounts).map(([type,n]) => `<div class="coverage-item"><span>${esc(typeLabel(type))}</span><strong>${n}<span class="small muted"> 题</span></strong></div>`).join('')}</div>` : ''}`;
   }
+  const demoArticleUrl = id => '#library:article:' + encodeURIComponent(id);
+  const candidateUrl = id => '#library:workspace:' + encodeURIComponent(id);
+  function libraryHeader(building) {
+    const draft = state.workspace?.annotation_counts;
+    const count = state.workspace?.counts?.total;
+    const questions = state.articles.reduce((n,a)=>n+(a.questions?.length || 0),0);
+    const buttons = building
+      ? `<button class="button button-secondary button-small" data-action="refresh-workspace">${svg('refresh')}刷新采集进度</button>`
+      : `<button class="button button-secondary button-small" data-action="import">${svg('plus')}导入题库 JSON</button>`;
+    return `<div class="bank-title"><h1>题库</h1>${buttons}</div>
+      <nav class="bank-tabs" aria-label="题库分类">
+        <a href="#library" ${building?'':'aria-current="page"'}>${svg('library')}<span><strong>演示题库</strong><small>${number(state.articles.length)} 篇文章 · ${number(questions)} 道示例题</small></span></a>
+        <a href="#library:workspace" ${building?'aria-current="page"':''}>${svg('workspace')}<span><strong>题库建设</strong><small>${count==null ? '候选文章与来源核查' : number(count)+' 篇候选' + (draft?' · '+number(draft.questions)+' 道草稿题':'')}</small></span></a>
+      </nav>`;
+  }
+  function relatedSource(article, fromCandidate) {
+    if (!safeURL(article.source_url)) return '';
+    const pool = fromCandidate ? state.articles : (state.workspace?.articles || []);
+    const matches = pool.filter(a => a.source_url === article.source_url);
+    if (matches.length !== 1) return '';
+    const url = (fromCandidate ? demoArticleUrl : candidateUrl)(matches[0].id);
+    return `<div class="bank-cross"><a href="${url}">${fromCandidate?'查看同源演示文章':'查看同源候选正文'} ${svg('arrow')}</a><small>同一来源，收录范围可能不同</small></div>`;
+  }
+  function draftPreview(a) {
+    const drafts = a.annotation_preview || [];
+    if (!drafts.length) return '';
+    return drafts.map(d => {
+      if (!d.source_hash_matches || d.source_cluster_id !== a.id) return '<p class="notice error">正文版本与草稿不一致，暂不展示关联题目。</p>';
+      const passages = new Map(d.paragraphs.map(p=>[p.id,p.text]));
+      return `<details class="bank-draft"><summary>查看 ${number(d.questions.length)} 道开发草稿题</summary>
+        <p>人工复核 ${number(d.human_review_count)} 次 · 仅用于开发诊断</p><p>${esc(d.scope_note)}</p>
+        ${d.questions.map(q=>`<details class="question-card"><summary>
+          <span class="badge">${esc(q.dimension)} · ${esc(kindLabels[q.kind] || q.kind)}</span><span>${esc(q.prompt)}</span></summary>
+          <div class="question-answer">
+          ${Object.entries(q.options || {}).map(([key,text])=>`<p>${esc(key)}　${esc(text)}</p>`).join('')}
+          <div class="answer-block"><span class="answer-label">草稿参考答案</span>${esc(v2Reference(q))}</div>
+          ${(q.evidence_sets || []).map((chain,i)=>`<div class="answer-block"><span class="answer-label">证据组 ${i+1}</span>
+            ${chain.map(id=>`<blockquote class="evidence-text"><code>${esc(id)}</code><br>${esc(passages.get(id) || '该段落不在草稿版本中')}</blockquote>`).join('')}</div>`).join('')}
+          </div></details>`).join('')}</details>`;
+    }).join('');
+  }
+  function bankProgress(data) {
+    if (!data) return '';
+    const c=data.counts, d=data.annotation_counts || {};
+    const stages=[
+      ['候选正文',c.downloaded,'中文 '+number(c.language?.zh)+' · 英文 '+number(c.language?.en)],
+      ['已有开发草稿',d.articles,number(d.questions)+' 道题，待独立复核'],
+      ['已人工复核',d.human_reviewed_articles,number(d.human_reviewed_questions)+' 道题'],
+      ['已冻结',d.frozen_articles,number(d.frozen_questions)+' 道题']
+    ];
+    return `<dl class="bank-flow">${stages.map(([label,n,note])=>`<div><dt>${label}</dt>
+      <dd>${n==null?'—':number(n)} <span>篇</span><small>${note}</small></dd></div>`).join('')}</dl>
+      <details class="bank-goal"><summary>采集与入库标准 · 目前可正式运行 ${number(c.runnable)} 篇</summary>
+        <p>目标为 120 篇，中英各半。开发集 20 篇，隐藏测试集 100 篇，每篇计划 6 道可答题、2 道信息不足题。公开开发材料均排除在隐藏集之外。</p>
+        <p>${esc(data.notice)} 独立文本文件 ${number(c.separate_snapshots)} 篇，采集清单正文 ${number(c.manifest_previews)} 篇。</p></details>`;
+  }
+  function demoMatches(a) {
+    return `${a.title} ${a.source_name} ${a.text}`.toLowerCase().includes(state.search.trim().toLowerCase());
+  }
+  function clearCandidateFilters() {
+    state.candidateLanguage = state.candidateProvider = dateCheck.filter = 'all';
+    state.candidateDrafts = false;
+    state.candidateQuery = '';
+  }
+  function followLibraryLink() {
+    const id = state.routeId;
+    if (!id) return;
+    if (state.route === 'library') {
+      const target = state.articles.find(a=>a.id===id);
+      if (target && !demoMatches(target)) state.search='';
+      state.selectedArticle=id;
+    } else if (state.route === 'workspace') {
+      const target = state.workspace?.articles.find(a=>a.id===id);
+      if (target && !filteredCandidates().includes(target)) clearCandidateFilters();
+      state.selectedCandidate=id;
+    }
+  }
+
   function renderLibrary() {
-    const query = state.search.trim().toLowerCase();
-    const articles = state.articles.filter((a) => `${a.title} ${a.source_name} ${a.text}`.toLowerCase().includes(query));
-    const article = articles.find((a) => a.id === state.selectedArticle) || articles[0];
-    return `${heading('DEMO CORPUS & EVIDENCE','演示题库','当前示例用于验证平台流程；正式测评题库需完成独立人工复核。','<button class="button button-secondary" type="button" data-action="import">'+svg('plus')+'导入题库 JSON</button>')}
+    const articles = state.articles.filter(demoMatches);
+    const article = articles.find(a=>a.id===state.selectedArticle) || articles[0];
+    return `${libraryHeader(false)}
+      <p class="bank-sub">演示材料用于核对原文与答案。独立人工复核和冻结进度见「题库建设」。</p>
       <input type="file" id="import-file" class="file-input" accept=".json,application/json" aria-label="选择题库 JSON 文件">
       <div class="library-toolbar"><label class="search-box">${svg('search')}<span class="sr-only">搜索文章、来源或正文</span><input id="article-search" type="search" placeholder="搜索文章、来源或正文…" value="${esc(state.search)}"></label><span class="muted small">${articles.length} 篇文章 · ${articles.reduce((n,a) => n + (a.questions?.length || 0),0)} 道问题</span></div>
       ${!state.articles.length ? `<div class="panel">${empty('题库等待第一篇文章','导入文章正文、日期、来源链接、问题、答案与证据。只有真实题库会进入测评。')}</div>` : `<div class="library-layout"><div class="article-list">${articles.length ? articles.map((a,i) => `<button type="button" class="article-list-button ${article?.id === a.id ? 'active' : ''}" data-article="${esc(a.id)}" aria-pressed="${article?.id === a.id}"><span class="article-number">DOCUMENT ${String(i+1).padStart(2,'0')}</span><h3>${esc(a.title)}</h3><div class="meta"><span>${esc(a.source_name || '未声明来源')}</span><span>${date(a.published_at)}</span></div><div class="meta" style="margin-top:9px"><span>${number(textLength(a))} 字符</span><span>${a.questions?.length || 0} 道问题</span><span>${esc(({zh:'中文',en:'英语'})[a.language] || a.language || '未声明语言')}</span></div></button>`).join('') : empty('没有匹配的文章','试试其他关键词。')}</div>${article ? renderArticle(article) : ''}</div>`}`;
   }
   function renderArticle(a) {
     const paragraphs = (a.text || '').split(/\n\s*\n|\n/).filter((p) => p.trim());
-    return `<article class="panel article-preview"><span class="eyebrow">原文与标注</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name || '未声明来源')}</span>${articleDateMetadata(a)}<span>${number(textLength(a))} 字符</span>${a.source_url ? extLink(a.source_url,'查看原始来源 ↗') : ''}</div><div class="article-body">${paragraphs.map((p,i) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><p>${esc(p)}</p></div>`).join('')}</div><div class="footer-hint">${a.scope ? `文本范围：${esc(({excerpt:'节选',full:'全文'})[a.scope] || a.scope)} · ` : ''}${a.license ? `许可声明：${esc(a.license)}` : '许可未声明'}${a.sha256 ? `<br><span class="mono">SHA-256 ${esc(a.sha256)}</span>` : ''}</div><section class="question-section"><div class="section-heading"><h3>阅读问题与标准答案</h3><span class="muted small">${a.questions?.length || 0} 题</span></div>${(a.questions || []).map((q,i) => `<details class="question-card" ${i === 0 ? 'open' : ''}><summary><span class="badge ${q.type === 'unanswerable' ? 'badge-gold' : ''}">${esc(typeLabel(q.type))}</span><span>${esc(questionText(q))}</span></summary><div class="question-answer"><div class="answer-block"><span class="answer-label">标准答案</span><span>${esc(reference(q))}</span></div><div class="answer-block"><span class="answer-label">文章证据</span><blockquote class="evidence-text">${esc(evidence(q) || (q.type === 'unanswerable' ? '文章中没有足以回答该问题的证据。' : '未记录证据'))}</blockquote></div>${q.answers?.length > 1 ? `<div class="answer-block muted">接受的答案表达：${esc(q.answers.join(' / '))}</div>` : ''}<div class="answer-block muted">${q.reviewed ? '已做来源核对' : '待来源核对'}${q.review_note ? ` · ${esc(q.review_note)}` : ''}</div></div></details>`).join('')}</section></article>`;
+    return `<article class="panel article-preview"><span class="eyebrow">原文与标注</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name || '未声明来源')}</span>${articleDateMetadata(a)}<span>${number(textLength(a))} 字符</span>${a.source_url ? extLink(a.source_url,'查看原始来源 ↗') : ''}</div>${relatedSource(a,false)}<div class="article-body">${paragraphs.map((p,i) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><p>${esc(p)}</p></div>`).join('')}</div><div class="footer-hint">${a.scope ? `文本范围：${esc(({excerpt:'节选',full:'全文'})[a.scope] || a.scope)} · ` : ''}${a.license ? `许可声明：${esc(a.license)}` : '许可未声明'}${a.sha256 ? `<br><span class="mono">SHA-256 ${esc(a.sha256)}</span>` : ''}</div><section class="question-section"><div class="section-heading"><h3>阅读问题与标准答案</h3><span class="muted small">${a.questions?.length || 0} 题</span></div>${(a.questions || []).map((q,i) => `<details class="question-card" ${i === 0 ? 'open' : ''}><summary><span class="badge ${q.type === 'unanswerable' ? 'badge-gold' : ''}">${esc(typeLabel(q.type))}</span><span>${esc(questionText(q))}</span></summary><div class="question-answer"><div class="answer-block"><span class="answer-label">标准答案</span><span>${esc(reference(q))}</span></div><div class="answer-block"><span class="answer-label">文章证据</span><blockquote class="evidence-text">${esc(evidence(q) || (q.type === 'unanswerable' ? '文章中没有足以回答该问题的证据。' : '未记录证据'))}</blockquote></div>${q.answers?.length > 1 ? `<div class="answer-block muted">接受的答案表达：${esc(q.answers.join(' / '))}</div>` : ''}<div class="answer-block muted">${q.reviewed ? '已做来源核对' : '待来源核对'}${q.review_note ? ` · ${esc(q.review_note)}` : ''}</div></div></details>`).join('')}</section></article>`;
   }
   const dateKinds = {explicit_first_field:'有首发字段',publication:'仅有发布字段',listing_only:'仅有目录日期'};
   const dateFilters = {all:'全部材料',review:'待核中文文章页',updated:'更新日不同',overlap:'命中公开排除项',
@@ -574,7 +680,9 @@
       ${r.kind==='listing_only'?'<p>仅保存了目录行，无法据此证实首发时间。</p>':''}</section>`;
   }
   function matchesSource(a) {
-    return (state.candidateLanguage==='all' || a.language===state.candidateLanguage) &&
+    return (!state.candidateDrafts || a.annotation_question_count > 0) &&
+      (!state.candidateQuery || `${a.title} ${a.source_name} ${a.id}`.toLowerCase().includes(state.candidateQuery.trim().toLowerCase())) &&
+      (state.candidateLanguage==='all' || a.language===state.candidateLanguage) &&
       (state.candidateProvider==='all' || a.provider===state.candidateProvider);
   }
   function filteredCandidates() {
@@ -584,7 +692,11 @@
     const articles = filteredCandidates();
     if (!articles.some((a) => a.id === state.selectedCandidate)) state.selectedCandidate = articles[0]?.id || '';
     if (state.selectedCandidate && state.candidateDetail?.id !== state.selectedCandidate) loadCandidate(state.selectedCandidate);
-    else render();
+    else {
+      candidateGeneration++;
+      state.candidateLoading = false; state.candidateError = '';
+      render();
+    }
   }
   async function loadCandidate(identity) {
     const generation = ++candidateGeneration;
@@ -598,22 +710,23 @@
   }
   function renderWorkspace() {
     const data = state.workspace;
-    const counts = data?.counts || {};
     const articles = filteredCandidates();
     const providers = [...new Map((data?.articles || []).map((a) => [a.provider,a.source_name])).entries()];
-    const stages = [['candidate','正文、日期与许可待审'],['ai_checked','辅助检查完成，人工仍需复核'],['human_reviewed','有独立人工审题记录'],['frozen','锁定正文、题目与划分版本']];
-    return `${heading('BILINGUAL BENCHMARK WORKSPACE','题库建设','中英文各半、分别报告。先建立可审查的真实文章池，再锁定题目与标准答案。','<button class="button button-secondary" type="button" data-action="refresh-workspace">'+svg('refresh')+'刷新采集进度</button>')}
-      <section class="panel benchmark-target"><div><span class="eyebrow">正式设计目标</span><h2>120 篇文章 · 中文 60 / 英文 60</h2><p>开发集 20 篇（各 10） · 正式测试集 100 篇（各 50）<br>每篇计划 6 道可回答题、2 道信息不足题。正式测试目标为 800 题。<br>目前公开试用的 40 篇开发材料均排除在隐藏集之外。</p></div><div class="target-count"><strong>${number(counts.downloaded)}</strong><span>可预览且摘要一致的正文</span><small>中文 ${number(counts.language?.zh)} / 英文 ${number(counts.language?.en)} · 候选题目 ${number(counts.questions)} 道</small></div></section>
-      <div class="stat-grid workspace-stages">${stages.map(([key,note]) => stat(annotationLabels[key],number(counts.states?.[key]),note,'workspace','篇')).join('')}</div>
-      <div class="notice">${esc(data?.notice || '候选正文尚未采集完成。')}<br>独立文本文件 ${number(counts.separate_snapshots)} 篇 · 采集清单内正文 ${number(counts.manifest_previews)} 篇。<strong>当前可运行正式候选 ${number(counts.runnable)} 篇。</strong>候选不会自动进入测评实验；正文、题目和证据审定后才可冻结入库。</div>
+    return `${libraryHeader(true)}${bankProgress(data)}
       ${(data?.warnings || []).length ? `<div class="notice error workspace-warning">${data.warnings.map(esc).join('<br>')}</div>` : ''}
       ${dateControls(data?.articles || [])}
+      <div class="bank-filters">
+        <label class="search-box">${svg('search')}<span class="sr-only">搜索候选文章或机构</span>
+          <input id="candidate-search" type="search" placeholder="搜索候选文章或机构…" value="${esc(state.candidateQuery)}"></label>
+        <label class="bank-check"><input type="checkbox" id="candidate-drafts" ${state.candidateDrafts?'checked':''}>只看已有开发草稿</label>
+        <button type="button" class="button button-secondary button-small" data-action="clear-candidates">重置筛选</button>
+      </div>
       <div class="workspace-toolbar"><label class="field">阅读语言<select id="candidate-language"><option value="all" ${state.candidateLanguage === 'all' ? 'selected' : ''}>中文与英文</option><option value="zh" ${state.candidateLanguage === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${state.candidateLanguage === 'en' ? 'selected' : ''}>英文</option></select></label><label class="field">来源机构<select id="candidate-provider"><option value="all">全部来源</option>${providers.map(([key,label]) => `<option value="${esc(key)}" ${state.candidateProvider === key ? 'selected' : ''}>${esc(label || key)}</option>`).join('')}</select></label><span class="muted small">筛选结果 ${number(articles.length)} 篇 · 来源 / 领域 / 体裁仍需人工审定</span></div>
-      ${articles.length ? `<div class="library-layout workspace-library"><div class="article-list">${articles.map((a) => `<button type="button" class="article-list-button ${a.id === state.selectedCandidate ? 'active' : ''}" data-candidate="${esc(a.id)}" aria-pressed="${a.id === state.selectedCandidate}"><span class="article-number">${esc(annotationLabels[a.annotation_status] || '待审候选')} · ${esc(a.language === 'zh' ? '中文' : '英文')}</span><h3>${esc(a.title)}</h3><div class="meta"><span>${esc(a.source_name)}</span><span>${date(a.published_at)}</span></div><div class="meta" style="margin-top:9px"><span>${a.language === 'en' ? `${number(a.word_count)} 单词` : `${number(a.han_count)} 汉字`}</span><span>${a.hash_verified ? (a.body_source==='manifest' ? '清单正文已核对' : '文本文件已核对') : '正文待检查'}</span></div></button>`).join('')}</div><div>${state.candidateLoading ? '<div class="panel loading-screen"><span class="spinner"></span><span>正在读取已下载正文…</span></div>' : state.candidateError ? `<div class="panel">${dateDetail(state.selectedCandidate)}${empty('正文读取失败',state.candidateError)}</div>` : state.candidateDetail?.id === state.selectedCandidate ? renderCandidate(state.candidateDetail) : '<div class="panel">选择一篇候选文章查看。</div>'}</div></div>` : `<div class="panel">${empty('当前筛选下没有正文候选','采集完成后刷新，或选择其他语言与来源。')}</div>`}
+      ${articles.length ? `<div class="library-layout workspace-library"><div class="article-list">${articles.map((a) => `<button type="button" class="article-list-button ${a.id === state.selectedCandidate ? 'active' : ''}" data-candidate="${esc(a.id)}" aria-pressed="${a.id === state.selectedCandidate}"><span class="article-number">${esc(annotationLabels[a.annotation_status] || '待审候选')} · ${esc(a.language === 'zh' ? '中文' : '英文')}${a.annotation_question_count?' · '+number(a.annotation_question_count)+' 道草稿题':''}</span><h3>${esc(a.title)}</h3><div class="meta"><span>${esc(a.source_name)}</span><span>${date(a.published_at)}</span></div><div class="meta" style="margin-top:9px"><span>${a.language === 'en' ? `${number(a.word_count)} 单词` : `${number(a.han_count)} 汉字`}</span><span>${a.hash_verified ? (a.body_source==='manifest' ? '清单正文已核对' : '文本文件已核对') : '正文待检查'}</span></div></button>`).join('')}</div><div>${state.candidateLoading ? '<div class="panel loading-screen"><span class="spinner"></span><span>正在读取已下载正文…</span></div>' : state.candidateError ? `<div class="panel">${dateDetail(state.selectedCandidate)}${empty('正文读取失败',state.candidateError)}</div>` : state.candidateDetail?.id === state.selectedCandidate ? renderCandidate(state.candidateDetail) : '<div class="panel">选择一篇候选文章查看。</div>'}</div></div>` : `<div class="panel">${empty('当前筛选下没有正文候选','采集完成后刷新，或选择其他语言与来源。')}</div>`}
       <p class="footer-hint">${(data?.pools || []).map((p) => `${esc(p.name)}：${p.status === 'collecting' ? '仍在采集中' : '采集清单已保存'}`).join(' · ')}</p>`;
   }
   function renderCandidate(a) {
-    return `<article class="panel article-preview candidate-preview"><span class="badge badge-neutral">${esc(annotationLabels[a.annotation_status] || '待审候选')} · 不能直接运行正式测评</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name)}</span><span>${esc(a.language === 'zh' ? '中文' : '英文')}</span><span>登记发布日期 ${date(a.published_at)}</span>${a.first_published_at ? `<span>官网明确首发 ${date(a.first_published_at)}</span>` : '<span>更早首发 / 转载仍待核查</span>'}${extLink(a.source_url,'核对原始来源 ↗')}</div>${a.body_source==='manifest'?'<p class="notice">独立文本文件缺失。此处展示与采集摘要一致的清单正文，仅供核查。</p>':''}${dateDetail(a.id)}<div class="candidate-provenance"><details><summary>日期证据与采集信息</summary><dl class="model-info"><dt>日期字段</dt><dd>${esc(a.date_evidence?.field || a.date_evidence?.kind || '未声明')}</dd><dt>原始值</dt><dd>${esc(a.date_evidence?.value || '未声明')}</dd><dt>日期说明</dt><dd>${esc(a.date_review_note)}</dd><dt>采集时间</dt><dd>${date(a.downloaded_at,true)}</dd><dt>正文范围</dt><dd>机构正文选择器抽取，尚需清理图注和相关内容</dd><dt>抽取规则</dt><dd>${esc(a.extraction_selector)}</dd><dt>领域建议</dt><dd>${esc(a.domain_provisional)}</dd><dt>体裁建议</dt><dd>${esc(a.genre_provisional)}</dd><dt>正文 hash</dt><dd class="mono">${esc(a.sha256)}</dd><dt>原始快照 hash</dt><dd class="mono">${esc(a.raw_sha256)}</dd></dl></details></div><div class="article-body">${(a.paragraphs || []).map((p) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${esc(p.id)}</span><p>${esc(p.text)}</p></div>`).join('')}</div><p class="footer-hint">${esc(a.paragraph_note)}</p><div class="notice candidate-rights"><strong>许可状态：待逐篇复核</strong><br>${esc(a.rights || '来源尚未声明许可；不能视为可公开分发。')}</div><p class="footer-hint">${esc(a.review_note)}<br>当前问题数：${number(a.questions_count)}。下载正文不等于已编题，也不等于已完成独立人工审题。</p></article>`;
+    return `<article class="panel article-preview candidate-preview"><span class="badge badge-neutral">${esc(annotationLabels[a.annotation_status] || '待审候选')} · 不能直接运行正式测评</span><h2>${esc(a.title)}</h2><div class="article-meta"><span>${esc(a.source_name)}</span><span>${esc(a.language === 'zh' ? '中文' : '英文')}</span><span>登记发布日期 ${date(a.published_at)}</span>${a.first_published_at ? `<span>官网明确首发 ${date(a.first_published_at)}</span>` : '<span>更早首发 / 转载仍待核查</span>'}${extLink(a.source_url,'核对原始来源 ↗')}</div>${relatedSource(a,true)}${draftPreview(a)}${a.body_source==='manifest'?'<p class="notice">独立文本文件缺失。此处展示与采集摘要一致的清单正文，仅供核查。</p>':''}${dateDetail(a.id)}<div class="candidate-provenance"><details><summary>日期证据与采集信息</summary><dl class="model-info"><dt>日期字段</dt><dd>${esc(a.date_evidence?.field || a.date_evidence?.kind || '未声明')}</dd><dt>原始值</dt><dd>${esc(a.date_evidence?.value || '未声明')}</dd><dt>日期说明</dt><dd>${esc(a.date_review_note)}</dd><dt>采集时间</dt><dd>${date(a.downloaded_at,true)}</dd><dt>正文范围</dt><dd>机构正文选择器抽取，尚需清理图注和相关内容</dd><dt>抽取规则</dt><dd>${esc(a.extraction_selector)}</dd><dt>领域建议</dt><dd>${esc(a.domain_provisional)}</dd><dt>体裁建议</dt><dd>${esc(a.genre_provisional)}</dd><dt>正文 hash</dt><dd class="mono">${esc(a.sha256)}</dd><dt>原始快照 hash</dt><dd class="mono">${esc(a.raw_sha256)}</dd></dl></details></div><div class="article-body">${(a.paragraphs || []).map((p) => `<div class="article-paragraph"><span class="paragraph-number" aria-hidden="true">${esc(p.id)}</span><p>${esc(p.text)}</p></div>`).join('')}</div><p class="footer-hint">${esc(a.paragraph_note)}</p><div class="notice candidate-rights"><strong>许可状态：待逐篇复核</strong><br>${esc(a.rights || '来源尚未声明许可；不能视为可公开分发。')}</div><p class="footer-hint">${esc(a.review_note)}<br>本页展示的开发草稿按来源关联。编题、人工审定和正式冻结分别记录。</p></article>`;
   }
   function selectedQuestionCount() {
     const available = state.articles.filter((a) => state.selectedArticles.has(a.id)).reduce((n,a) => n + (a.questions?.length || 0),0);
@@ -1030,7 +1143,7 @@
     const predictionEvidence = Array.isArray(r.evidence) ? r.evidence.join('\n') : r.evidence;
     const historicalEvidence = r.gold_evidence ?? r.reference_evidence;
     const refEvidence = historicalEvidence !== undefined ? (Array.isArray(historicalEvidence) ? historicalEvidence.join('\n') : String(historicalEvidence)) : (question ? evidence(question) : '');
-    return `<article class="result-card"><div class="result-card-header"><div><h3>${esc(question ? questionText(question) : r.prompt || r.question_id)}</h3><div class="result-meta"><span class="badge ${r.type === 'unanswerable' ? 'badge-gold' : ''}">${esc(typeLabel(r.type))}</span><span>${esc(r.model_name || r.model_id)}</span><a href="#library:${esc(r.article_id)}">${esc(r.article_title || article?.title || r.article_id)}</a><span class="mono">${esc(r.question_id)}</span></div></div>${r.error ? '<span class="badge badge-danger">调用错误</span>' : `<div class="result-score"><span>EM<strong>${pct(r.metrics?.em)}</strong></span><span>F1<strong>${pct(r.metrics?.f1)}</strong></span><span>证据<strong>${pct(r.metrics?.evidence_f1)}</strong></span></div>`}</div><div class="result-content">${r.error ? `<div class="notice error" role="alert">${esc(r.error)}</div>` : `<div class="answer-comparison"><div><span class="answer-label">模型回答${r.abstain ? ' · 已拒答' : ''}</span><div class="answer-copy">${esc(r.answer || (r.abstain ? '模型未给出答案，选择拒答。' : '模型返回空答案。'))}</div><blockquote class="evidence-text">${esc(predictionEvidence || '未提供原文证据')}</blockquote></div><div><span class="answer-label">标准答案</span><div class="answer-copy">${esc(r.reference_answer || (question ? reference(question) : '未记录'))}</div><blockquote class="evidence-text">${esc(refEvidence || (r.type === 'unanswerable' ? '原文无法回答。' : '未记录证据'))}</blockquote></div></div><div class="confidence-row"><span>置信度 ${pct(r.confidence)}</span><span>拒答判断 ${r.metrics?.abstention_correct === null || r.metrics?.abstention_correct === undefined ? '—' : r.metrics.abstention_correct ? '正确' : '错误'}</span><span>Brier ${decimal(r.metrics?.brier,3)}</span><span>耗时 ${decimal(r.latency_s,2)} 秒</span><span>Tokens ${number(r.input_tokens)} 入 / ${number(r.output_tokens)} 出</span></div>`}<details class="raw-details" data-detail="${esc(id)}" ${state.openDetails.has(id) ? 'open' : ''}><summary>查看原始响应与完整调用记录</summary><span class="answer-label" style="margin-top:12px">原始模型响应</span><pre>${esc(typeof r.raw_response === 'string' ? r.raw_response : JSON.stringify(r.raw_response ?? null,null,2))}</pre><span class="answer-label" style="margin-top:12px">完整评分记录</span><pre>${esc(JSON.stringify(r,null,2))}</pre></details></div></article>`;
+    return `<article class="result-card"><div class="result-card-header"><div><h3>${esc(question ? questionText(question) : r.prompt || r.question_id)}</h3><div class="result-meta"><span class="badge ${r.type === 'unanswerable' ? 'badge-gold' : ''}">${esc(typeLabel(r.type))}</span><span>${esc(r.model_name || r.model_id)}</span><a href="${demoArticleUrl(r.article_id)}">${esc(r.article_title || article?.title || r.article_id)}</a><span class="mono">${esc(r.question_id)}</span></div></div>${r.error ? '<span class="badge badge-danger">调用错误</span>' : `<div class="result-score"><span>EM<strong>${pct(r.metrics?.em)}</strong></span><span>F1<strong>${pct(r.metrics?.f1)}</strong></span><span>证据<strong>${pct(r.metrics?.evidence_f1)}</strong></span></div>`}</div><div class="result-content">${r.error ? `<div class="notice error" role="alert">${esc(r.error)}</div>` : `<div class="answer-comparison"><div><span class="answer-label">模型回答${r.abstain ? ' · 已拒答' : ''}</span><div class="answer-copy">${esc(r.answer || (r.abstain ? '模型未给出答案，选择拒答。' : '模型返回空答案。'))}</div><blockquote class="evidence-text">${esc(predictionEvidence || '未提供原文证据')}</blockquote></div><div><span class="answer-label">标准答案</span><div class="answer-copy">${esc(r.reference_answer || (question ? reference(question) : '未记录'))}</div><blockquote class="evidence-text">${esc(refEvidence || (r.type === 'unanswerable' ? '原文无法回答。' : '未记录证据'))}</blockquote></div></div><div class="confidence-row"><span>置信度 ${pct(r.confidence)}</span><span>拒答判断 ${r.metrics?.abstention_correct === null || r.metrics?.abstention_correct === undefined ? '—' : r.metrics.abstention_correct ? '正确' : '错误'}</span><span>Brier ${decimal(r.metrics?.brier,3)}</span><span>耗时 ${decimal(r.latency_s,2)} 秒</span><span>Tokens ${number(r.input_tokens)} 入 / ${number(r.output_tokens)} 出</span></div>`}<details class="raw-details" data-detail="${esc(id)}" ${state.openDetails.has(id) ? 'open' : ''}><summary>查看原始响应与完整调用记录</summary><span class="answer-label" style="margin-top:12px">原始模型响应</span><pre>${esc(typeof r.raw_response === 'string' ? r.raw_response : JSON.stringify(r.raw_response ?? null,null,2))}</pre><span class="answer-label" style="margin-top:12px">完整评分记录</span><pre>${esc(JSON.stringify(r,null,2))}</pre></details></div></article>`;
   }
   async function cancelRun() {
     if (!state.run || !isActive(state.run)) return;
@@ -1079,9 +1192,7 @@
     closeList(); closeTable(); if (codeLines.length) html += `<pre><code>${esc(codeLines.join('\n'))}</code></pre>`; return html;
   }
   function renderMethodology() {
-    const dimensions = [['D1','事实定位','准确找出实体、事件与明确事实，核对答案对应的上下文。'],['D2','语义与条件理解','理解指代、否定、比较、条件和词义。相同词语的顺序或关系变化，答案也应随之改变。'],['D3','跨句与跨段推理','必须结合至少两处有效依据；答案若可直接复制一句话，不能当作跨句推理题。'],['D4','数量与时间推理','根据文章中的数据或时间进行计算、比较与排序。仅找到一个数字属于事实定位。'],['D5','主旨、结构与论证','概括核心观点，区分主张与依据，理解段落关系和论证结构。'],['D6','信息边界识别','识别接近答案却仍缺关键条件的问题，并正确拒答。文本已反驳错误前提时应作有依据的回答。']];
-    const cards = [['EXACT MATCH','精确匹配 EM','旧 v1 已实现。适合确定性短答案；同义表达可能被判错。不能单独代表阅读能力。'],['ANSWER F1','答案 F1','旧 v1 已实现。词元重合无法判断关系、否定与语义是否正确。例如“甲高于乙”和“乙高于甲”可能获得相同词元 F1。'],['EVIDENCE F1','证据 F1','旧 v1 已实现。当前检查原文引用和词元重合，尚不能验证完整支持链；不能替代 v2 的证据完整性。'],['ABSTENTION','拒答与错误拒答','旧 v1 会记录拒答正确性。v2 分开报告不可回答题正确拒答、可回答题错误拒答和覆盖率，避免全拒答取得高分。'],['CALIBRATION','Brier 分数','旧 v1 已实现。置信度表示答案正确概率，对答案正确性校准；不与阅读得分加权混成总分。'],['EFFICIENCY','耗时与用量','旧 v1 已实现。保存耗时与 token，报告均值、P95 和失败率。硬件、负载及语言会影响这些辅助指标。']];
-    return `${heading('MEASUREMENT & LIMITS','评价方法','先定义“读懂”的可核验标准，再比较模型。')}<p class="method-intro">设计涵盖六个能力维度。计划开发集 20 篇，隐藏测试集 100 篇（中文和英文各 50 篇），分语言报告。当前公开的 40 篇开发材料仅用于诊断，隐藏测试集尚未冻结。当前 ${number(state.articles.length)} 篇示例用于演示流程，AI 整理与静态检查不能代替独立人工审题。</p><section class="panel joint-metric"><span class="eyebrow">v2 标准任务指标 · 真实运行</span><h2>先判断答案，再核对依据。</h2><p>学术界没有统一的阅读能力总分。新版按任务分别报告选择题准确率、短答 EM / token F1、数值严格正确率和证据集合 EM / F1；中文与英文分开报告。失败与未完成题保留在计划分母中。</p><p>信息不足题分别评价正确拒答与误答，可回答题另报误拒。答案正确且完整证据正确的联合成功 J = A × E，以及 D1—D5 五维宏平均 U 都是本项目补充指标，不能称作公认学术总分；D6 信息边界单独报告。</p><div class="notice">自选实验已接入版本化题库、真实调用和评分，支持段落定位、取消、续跑及结果导出。AI 草稿只能用于开发诊断；正式运行须有独立双人审题和冻结版本。历史 v1 实验保持原评分版本。</div></section><div class="section-heading"><h2>六个能力维度</h2><span class="muted small">题目按实际所需能力标注，不能只改类型名称</span></div><div class="metric-grid">${dimensions.map(([code,title,description]) => `<article class="metric-card"><div class="metric-code">${code}</div><h3>${title}</h3><p>${description}</p></article>`).join('')}</div><div class="section-heading"><h2>现有指标与辅助观测</h2><span class="muted small">不混入阅读能力总分</span></div><div class="metric-grid">${cards.map(([code,title,description]) => `<article class="metric-card"><div class="metric-code">${code}</div><h3>${title}</h3><p>${description}</p></article>`).join('')}</div><div class="notice" style="margin-bottom:24px"><strong>时间隔离是风险控制，不是无污染证明。</strong>模型发布日早于文章、固定 digest、使用无上下文对照，能减少已见过答案的风险。近期文章也可能讨论旧知识；还需核查首发与转载、近似重复和实体记忆。无上下文答对不能单独证明训练污染。</div><section class="panel"><div class="markdown">${state.methodology ? markdown(state.methodology) : '<p>服务端方法文档暂未提供。请检查 /api/methodology。</p>'}</div></section>`;
+    return methodView?.view() || '<div class="panel markdown">'+markdown(state.methodology)+'</div>';
   }
   async function importFile(file) {
     if (!file) return;
@@ -1092,10 +1203,12 @@
       if (!articles.length || !articles.every((a) => a && typeof a === 'object' && a.title && a.text && Array.isArray(a.questions))) throw new Error('请导入完整文章对象或 { articles: [...] }，须包含 title、text 与 questions。');
       let imported = 0;
       for (const article of articles) { await api('/api/articles',{method:'POST',body:JSON.stringify({article})}); imported++; }
-      const updated = await api('/api/articles'); state.articles = updated.articles || []; state.selectedArticle = articles[0].id || state.articles[0]?.id; render(); toast(`已导入 ${imported} 篇文章。请检查答案与证据标注。`);
+      const updated = await api('/api/articles'); state.articles = updated.articles || []; state.search = ''; state.selectedArticle = articles[0].id || state.articles[0]?.id; render(); toast(`已导入 ${imported} 篇文章。请检查答案与证据标注。`);
     } catch (error) { toast(`导入失败：${error.message}`,true); }
   }
   main.addEventListener('click', async (event) => {
+    const methodAction = event.target.closest('[data-method]');
+    if (methodAction) { methodView?.action(methodAction.dataset.method); return; }
     const historyAction = event.target.closest('[data-hist]');
     if (historyAction) { historyView?.action(historyAction.dataset.hist); return; }
     const demoLanguage = event.target.closest('[data-demo-language]');
@@ -1116,9 +1229,19 @@
     const v2Mode = event.target.closest('[data-v2-mode]');
     if (v2Mode) { state.v2Config.mode = v2Mode.dataset.v2Mode; render(); return; }
     const candidateButton = event.target.closest('[data-candidate]');
-    if (candidateButton) { state.selectedCandidate = candidateButton.dataset.candidate; loadCandidate(state.selectedCandidate); return; }
+    if (candidateButton) {
+      const target = candidateUrl(candidateButton.dataset.candidate);
+      if (location.hash !== target) location.hash = target;
+      else { state.selectedCandidate = candidateButton.dataset.candidate; selectWorkspaceCandidate(); }
+      return;
+    }
     const articleButton = event.target.closest('[data-article]');
-    if (articleButton) { state.selectedArticle = articleButton.dataset.article; render(); return; }
+    if (articleButton) {
+      const target = demoArticleUrl(articleButton.dataset.article);
+      if (location.hash !== target) location.hash = target;
+      else { state.selectedArticle = articleButton.dataset.article; render(); }
+      return;
+    }
     const modeButton = event.target.closest('[data-mode]');
     if (modeButton) { state.config.mode = modeButton.dataset.mode; render(); return; }
     const exportButton = event.target.closest('[data-export]');
@@ -1141,15 +1264,39 @@
       catch (error) { toast(error.message,true); button.disabled = false; }
     }
     if (action === 'audit-dates') { auditDates(); return; }
-    if (action === 'refresh-workspace') { try { state.workspace = await api('/api/corpus-workspace'); dateCheck.rows=null;dateCheck.filter='all';state.candidateDetail = null; selectWorkspaceCandidate(); toast('已更新真实采集与审定数量。'); } catch (error) { toast(error.message,true); } }
+    if (action === 'clear-candidates') { clearCandidateFilters(); selectWorkspaceCandidate(); return; }
+    if (action === 'refresh-workspace') {
+      const version = routeRevision, previous = state.workspace;
+      try {
+        const result = await api('/api/corpus-workspace');
+        if (version !== routeRevision || previous !== state.workspace || state.route !== 'workspace') return;
+        state.workspace = result; dateCheck.rows = null; dateCheck.filter = 'all'; state.candidateDetail = null;
+        selectWorkspaceCandidate(); toast('已更新采集与审定数量。');
+      } catch (error) { if (version === routeRevision) toast(error.message,true); }
+      return;
+    }
     if (action === 'retry-run') { stopPolling(); loadRun(state.routeId); }
     if (action === 'import') $('#import-file').click();
     if (action === 'refresh-runs') { try { const data = await api('/api/runs'); state.runs = data.runs || []; render(); toast('实验记录已更新。'); } catch (error) { toast(error.message,true); } }
     if (action === 'refresh-models') { const button = event.target.closest('button'); button.disabled = true; try { const data = await api('/api/models'); refreshV2Models(data.models || []); render(); toast('模型连接状态已更新。'); } catch (error) { toast(error.message,true); button.disabled = false; } }
   });
+  // Keep the input mounted until a Chinese IME commits the search text.
+  function updateLibrarySearch(el) {
+    if (el.id === 'candidate-search' && state.candidateQuery !== el.value) {
+      state.candidateQuery = el.value;
+      selectWorkspaceCandidate();
+    }
+    if (el.id === 'article-search' && state.search !== el.value) {
+      const start = el.selectionStart;
+      state.search = el.value; render();
+      const input = $('#article-search');
+      input.focus({preventScroll:true}); input.setSelectionRange(start,start);
+    }
+  }
+  main.addEventListener('compositionend', event => updateLibrarySearch(event.target));
   main.addEventListener('input', (event) => {
     const el = event.target;
-    if (el.id === 'article-search') { const start = el.selectionStart; state.search = el.value; render(); const input = $('#article-search'); input.focus({preventScroll:true}); input.setSelectionRange(start,start); }
+    if (!event.isComposing) updateLibrarySearch(el);
     if (el.dataset.config) { state.config[el.dataset.config] = Number(el.value); updateLaunchPreview(); }
     if (el.dataset.v2Config) { state.v2Config[el.dataset.v2Config] = Number(el.value); updateV2Preview(); }
   });
@@ -1200,6 +1347,7 @@
     if (el.id === 'result-model') { state.resultModel = el.value; renderRunPreservingFocus(); }
     if (el.id === 'result-view') { state.resultView = el.value; renderRunPreservingFocus(); }
     if (el.id === 'result-language') { state.resultLanguage = el.value; renderRunPreservingFocus(); }
+    if (el.id === 'candidate-drafts') { state.candidateDrafts=el.checked; selectWorkspaceCandidate(); }
     if (el.id === 'candidate-date') { dateCheck.filter = el.value; selectWorkspaceCandidate(); }
     if (el.id === 'candidate-language') { state.candidateLanguage = el.value; selectWorkspaceCandidate(); }
     if (el.id === 'candidate-provider') { state.candidateProvider = el.value; selectWorkspaceCandidate(); }
@@ -1215,6 +1363,8 @@
     archiveState.generation++;
     Object.assign(archiveState, {data:null, loading:false, error:''});
     historyView?.clear();
+    methodView?.clear();
+    if (state.route === 'methodology') methodView?.enter();
     if (state.route === 'archive') loadArchive();
     else { historyView?.action('refresh'); loadData(); }
   });

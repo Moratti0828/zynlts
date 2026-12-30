@@ -297,3 +297,188 @@
   .hist-timing { grid-template-columns: 90px minmax(20px,1fr) 72px; gap: 6px; font-size: 12px; }
   .hist-page .result-card, .hist-flip { overflow-wrap: anywhere; }
 }
+
+/* One reading library, with separate demo and source records. */
+.bank-title, .bank-filters, .bank-cross, .bank-cross a, .bank-check, .bank-tabs a {display:flex; align-items:center; gap:12px}
+.bank-title {justify-content:space-between; flex-wrap:wrap; margin-bottom:18px}
+.bank-title h1 {margin:0}
+.bank-tabs {display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 20px}
+.bank-tabs a {color:#3f534f; background:var(--surface); border:1px solid #dce2d9; border-radius:12px; padding:15px 20px; text-decoration:none}
+.bank-tabs a:hover {border-color:#86afa1}
+.bank-tabs a[aria-current] {border-color:var(--teal); background:#e7f1eb; color:var(--teal-dark); box-shadow:inset 0 0 0 .5px var(--teal)}
+.bank-tabs svg {width:27px; height:27px; color:var(--teal); flex:none}
+.bank-tabs strong,.bank-tabs small {display:block}
+.bank-tabs strong {font-size:16px}
+.bank-tabs small,.bank-sub,.bank-check,.bank-goal p {color:#526860; font-size:13px}
+.bank-sub {margin:0 0 15px}
+.bank-flow {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px 0}
+.bank-flow > div {padding:0 clamp(12px,2vw,26px); border-left:1px solid var(--line)}
+.bank-flow > div:first-child {border-left:0}
+.bank-flow dt,.bank-flow small {font-size:12px; color:#526860}
+.bank-flow dd {margin:4px 0 0; font-size:27px; font-weight:600; line-height:1.32; color:var(--teal-dark); font-variant-numeric:tabular-nums}
+.bank-flow dd span {font-size:13px}
+.bank-flow small {display:block; font-weight:400; margin-top:4px}
+.bank-goal {margin:12px 0; color:#425951; font-size:13px}
+.bank-goal p {margin:7px 0}
+.bank-goal summary, .bank-draft summary {cursor:pointer; font-weight:600; color:var(--teal)}
+.bank-filters {flex-wrap:wrap; gap:12px 20px}
+.bank-filters .search-box {flex:1 1 200px; max-width:none}
+.bank-check {font-weight:500; gap:7px; cursor:pointer}
+.bank-check input {width:16px; height:16px; accent-color:var(--teal)}
+.bank-cross {justify-content:space-between; padding:10px 0; flex-wrap:wrap; color:#526860}
+.bank-cross a {font-weight:600; gap:5px; font-size:13px}
+.bank-cross svg {width:15px; height:15px}
+.bank-draft {background:var(--teal-soft); color:var(--teal-dark); border-radius:10px; padding:14px 16px; margin:16px 0; overflow-wrap:anywhere}
+.bank-draft p {margin:6px 0; line-height:1.65; font-size:13px}
+.bank-draft .question-card {background:var(--surface); margin:10px 0 0}
+.bank-draft .question-card summary {color:var(--ink)}
+.bank-draft .evidence-text {white-space:pre-wrap; max-height:280px; overflow:auto}
+.bank-draft code {font-size:11px; color:var(--teal)}
+.bank-draft .answer-block {margin-top:8px}
+.bank-tabs ~ .workspace-toolbar {margin:14px 0}
+.bank-tabs ~ .library-layout .article-list-button {overflow-wrap:anywhere}
+.bank-tabs ~ .library-layout .article-list-button h3 {font-size:14px; line-height:1.55}
+.bank-tabs ~ .library-layout .article-list-button .article-number {font-size:11px; color:var(--teal)}
+.bank-tabs ~ .library-layout .article-list-button .meta {font-size:12px; color:#546a62}
+.bank-tabs ~ .library-layout .article-preview {min-width:0; overflow-wrap:anywhere}
+@media(max-width:900px) {
+  .bank-flow {grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:16px}
+  .bank-flow > div:nth-child(3) {border-left:0}
+  .bank-tabs a {padding:12px; gap:9px}
+  .bank-tabs small {font-size:12px}
+}
+@media(max-width:640px) {
+  .bank-tabs {gap:8px}
+  .bank-tabs a {display:block; padding:10px}
+  .bank-tabs svg {display:none}
+  .bank-tabs strong {font-size:15px}
+  .bank-tabs small {font-size:11px}
+  .bank-filters .search-box {flex-basis:100%}
+  .bank-filters {justify-content:space-between}
+}
+
+/* Score guide. Each position in the grid represents one archived question. */
+.method-page {--forest:#1a413d; --copy:#536760; --grid-label:76px; --grid-gap:7px; min-width:0}
+.method-page .bank-title {margin-bottom:6px}
+.method-page h2 {font-size:20px; font-weight:650; color:var(--ink); margin:0}
+.method-page svg {width:18px; height:18px; flex-shrink:0}
+.method-lead {font-size:14px; line-height:1.6; color:var(--copy); margin-bottom:22px}
+.score-board, .score-example, .method-rules, .method-icons {background:var(--surface); border:1px solid #dde1d8; border-radius:16px; overflow:hidden}
+.score-board {display:grid; grid-template-columns:minmax(245px,31%) minmax(0,1fr)}
+.score-overview {background:var(--forest); color:#fafff6; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:22px clamp(19px,2.2vw,38px)}
+.score-overview > span {font-size:14px; color:#d8e9e1; letter-spacing:.04em}
+.score-ring {position:relative; width:clamp(145px,13vw,180px); aspect-ratio:1; margin:4px 0 7px}
+.score-ring svg {display:block; width:100%; height:100%}
+.score-ring > div {position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px}
+.score-ring strong {font:500 clamp(36px,3.4vw,48px)/1.08 Georgia,serif; letter-spacing:-.035em}
+.score-ring small {font-size:.55em; margin-left:2px}
+.score-ring span {font-size:12px; color:#e0ede2}
+.score-overview dl {margin:0; width:100%; max-width:290px; font-variant-numeric:tabular-nums}
+.score-overview dl > div {display:flex; align-items:center; justify-content:space-between; gap:7px; border-top:1px solid #ffffff27; padding:6px 0 4px}
+.score-overview dt {color:#e2eee9; font-size:13px}
+.score-overview dd {margin:0; font-size:16px; line-height:1.4; font-weight:600}
+.score-matrix {display:flex; flex-direction:column; justify-content:center; padding:24px clamp(20px,2.6vw,40px); min-width:0}
+.score-controls,.score-controls > div,.score-key,.score-key span,.score-case-top,.score-formula,.method-source,.method-source a {display:flex; align-items:center; gap:8px}
+.score-controls,.score-case-top,.method-source {justify-content:space-between; flex-wrap:wrap}
+.score-controls > div {gap:3px; background:#edf0e9; padding:4px; border-radius:10px}
+.score-controls button {border:1px solid transparent; border-radius:7px; padding:6px 13px; color:var(--copy); background:none; font-size:13px; font-weight:600}
+.score-controls button:hover {color:var(--teal); background:#ffffff99}
+.score-controls button[aria-pressed=true] {color:var(--teal-dark); border-color:#d9dfd7; background:var(--surface); box-shadow:0 1px 3px #19302516}
+.score-matrix p,.method-footnote,.method-source,.score-case-top > span {color:var(--copy); font-size:13px}
+.score-matrix p {margin-top:5px}
+.score-grid {margin:16px 0 19px; display:grid; gap:var(--grid-gap)}
+.score-row {display:grid; grid-template-columns:var(--grid-label) repeat(8,minmax(0,1fr)); gap:var(--grid-gap); align-items:center; font-size:13px; font-weight:550}
+.score-row > span {line-height:1.4}
+.score-heading {color:var(--copy); font-size:12px}
+.score-heading b {font-weight:500; text-align:center; padding-bottom:4px; border-bottom:1px solid #cbd5cc}
+.score-heading b:first-of-type {grid-column:2/8}
+.score-heading b:last-of-type {grid-column:8/10}
+.score-dot,.score-key i {font:600 17px/1 var(--font); border:1px solid transparent; border-radius:7px; display:grid; place-items:center; height:clamp(30px,2.6vw,40px); padding:0}
+.dot-joint,.dot-refused {color:white; background:#277462}
+.dot-answer {color:#734912; background:#f6e3b6}
+.dot-missed {color:#5a6c64; background:#e5ebe4}
+.dot-unknown {color:#756d86; background:#f3eff7; border-color:#dcd5e7}
+.dot-invalid {color:#922d24; background:#f8dfd8}
+.score-dot:hover {outline:1px solid var(--forest); outline-offset:1px}
+.score-dot[aria-pressed=true] {outline:2px solid var(--forest); outline-offset:2px}
+.score-dot:focus-visible {outline:3px solid #b56914; outline-offset:2px}
+.score-key {flex-wrap:wrap; column-gap:15px; row-gap:7px; font-size:12px; color:#465e55}
+.score-key span {gap:5px}
+.score-key i {border-radius:4px; width:17px; height:17px; font-size:12px}
+.score-example {margin-top:16px; padding:20px clamp(18px,2.4vw,34px); overflow-wrap:anywhere}
+.score-case-top > span {flex:1 1 250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.score-formula {font-size:13px; color:var(--copy); gap:7px; flex-wrap:wrap}
+.mark-value {padding:4px 9px; border-radius:6px; background:#f6e8df; color:#8b3a23}
+.mark-value.is-right {background:#e3f1e6; color:#1a654b}
+.mark-value b {font-size:15px; margin-left:3px}
+.score-example h3 {font-size:18px; font-weight:600; line-height:1.58; white-space:pre-line; margin:10px 0 15px}
+.score-comparison {display:grid; grid-template-columns:1fr 1fr; gap:16px}
+.score-comparison > div {min-width:0; padding:12px 16px; border-left:3px solid #73a694; background:#eff5ef; border-radius:0 8px 8px 0}
+.score-comparison > div+div {background:#f5f3ec; border-color:#c9ae79}
+.score-comparison h4 {color:var(--copy); font-size:12px; font-weight:500; margin:0}
+.score-comparison strong {display:block; font-size:15px; font-weight:600; margin:3px 0 6px}
+.score-comparison > div > div, .score-passage code {font-size:12px; color:#526760}
+.score-comparison code {overflow-wrap:anywhere}
+.score-note {margin:15px 0 8px; font-size:14px}
+.score-example summary,.method-rules summary {color:var(--teal); font-weight:550; cursor:pointer}
+.score-example pre,.score-passage {white-space:pre-wrap; background:var(--paper); color:var(--ink); padding:14px 16px; border-radius:7px; line-height:1.75; overflow-wrap:anywhere}
+.score-passage {margin:12px 0}
+.method-source {margin:12px 0 26px; gap:6px}
+.method-source a {font-weight:600; text-decoration:none; gap:5px}
+.method-icons {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; background:#e2e7de; margin-top:14px}
+.method-icons article {background:var(--surface); padding:22px 18px; display:flex; align-items:flex-start; gap:13px}
+.method-icons article:last-child svg {color:#8b6528; background:#f7eed8}
+.method-icons svg {color:var(--teal); width:36px; height:36px; padding:7px; border-radius:11px; background:#e7f0e9}
+.method-icons h3 {margin:0 0 4px; font-size:15px}
+.method-icons small {margin-right:7px; color:var(--teal); font-weight:500; font-size:12px}
+.method-icons p {color:var(--copy); font-size:13px; line-height:1.75}
+.method-footnote {margin:12px 0 28px}
+.method-rules {padding:22px clamp(16px,2.5vw,34px) 10px; scroll-margin-top:95px}
+.method-rules h2 {margin-bottom:14px}
+.method-rules details {border-top:1px solid var(--line); padding:14px 0}
+.method-rules details[open] > summary {margin-bottom:12px}
+.method-rules details > p {color:#384b43; line-height:1.9; margin:8px 0}
+.method-rules .markdown {padding:0; overflow-wrap:anywhere}
+.method-rules .markdown h1 {font-size:19px}
+.method-rules .markdown details {margin:0; font-size:14px}
+@media(max-width:1100px) {
+  .method-page {--grid-label:62px; --grid-gap:6px}
+  .score-board {grid-template-columns:minmax(213px,30%) 1fr}
+  .score-matrix {padding:20px}
+  .score-controls button {padding:5px 8px}
+  .score-case-top > span {flex-basis:100%}
+  .method-icons {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:930px) {
+  .score-board {grid-template-columns:minmax(0,1fr)}
+  .score-overview {display:grid; grid-template-columns:130px 1fr; column-gap:8%; align-items:center; padding:16px 7%}
+  .score-overview > span {grid-column:2; order:1; margin-bottom:5px}
+  .score-overview dl {grid-column:2; order:2; max-width:none}
+  .score-ring {grid-row:1/3; grid-column:1; width:130px; margin:0}
+  .score-matrix {padding:20px 6%}
+}
+@media(max-width:640px) {
+  .method-page {--grid-label:52px; --grid-gap:5px}
+  .method-page h2 {font-size:17px}
+  .method-lead {font-size:13px; margin-bottom:16px}
+  .score-overview {grid-template-columns:106px 1fr; padding:15px; column-gap:6%}
+  .score-overview > span,.score-overview dt {font-size:12px}
+  .score-overview dd {font-size:14px}
+  .score-ring {width:106px}
+  .score-ring strong {font-size:29px}
+  .score-ring span {font-size:11px}
+  .score-overview dl > div {padding:4px 0}
+  .score-matrix {padding:15px}
+  .score-row {font-size:12px}
+  .score-heading {font-size:10px}
+  .score-controls button {font-size:12px; padding:5px 7px}
+  .score-matrix p {font-size:12px}
+  .score-dot {height:30px; border-radius:5px; font-size:14px}
+  .score-grid {margin:10px 0 14px}
+  .score-key {font-size:11px; column-gap:9px}
+  .score-comparison,.method-icons {grid-template-columns:minmax(0,1fr)}
+  .score-comparison {gap:8px}
+  .score-example h3 {font-size:16px}
+  .score-case-top > span {font-size:12px}
+  .method-icons article {padding:16px}
+}

@@ -47,6 +47,7 @@ def main(argv=None):
         ('python-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v']),
         ('demo-frontend', ['node', 'tests/test_live_demo_frontend.js']),
         ('reference-frontend', ['node', 'tests/test_public_reference_frontend.js']),
+        ('methodology-frontend', ['node', 'tests/test_methodology_frontend.js']),
         ('history-integrity', [sys.executable, 'scripts/verify_expansion_delivery_20261025.py']),
         ('peer-regression', [sys.executable, 'scripts/verify_peer.py']),
         ('shortcut-audit', [sys.executable, 'scripts/audit_shortcuts.py']),
@@ -85,7 +86,7 @@ def main(argv=None):
         ])
     rows = []
     with tempfile.TemporaryDirectory(prefix='reading-course-') as state:
-        env = dict(os.environ, READING_BENCH_DATA_DIR=state, PYTHONIOENCODING='utf-8')
+        env = dict(os.environ, PYTHON=sys.executable, READING_BENCH_DATA_DIR=state, PYTHONIOENCODING='utf-8')
         for name, command in checks:
             start = time.perf_counter()
             try:

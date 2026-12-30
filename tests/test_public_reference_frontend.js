@@ -25,17 +25,24 @@ publicBank.formal_eligible = false;
 const recentBank = {id:'recent-test',schema_version:'reading-bank-v2',bank_version:'recent-test',formal_eligible:false,
   articles:[{id:'recent-a',language:'zh',source_cluster_id:'recent-a',questions:[{id:'q01',prompt:'fixture'}]}]};
 const formalBank = {...recentBank,id:'formal-test',formal_eligible:true,counts:{questions:1}};
+const candidates = [
+  {id:'sample-zh',language:'zh',provider:'nbs',title:'中文候选'},
+  {id:'sample-en',language:'en',provider:'nasa',title:'英文候选'}
+];
 const requests = [];
 let stalePreview = false;
 let previewOverride = {};
 const versions = {prompt_version:'p',runner_version:'r',grader_version:'g'};
 const sandbox = {
   document: {querySelector: element,querySelectorAll:()=>[],addEventListener:()=>{},hidden:false},
-  window: {addEventListener:()=>{},scrollY:0},
+  window: {addEventListener:()=>{},scrollTo:()=>{},scrollY:0},
   sessionStorage: {getItem:()=>null},location:{hash:'#test'},
   setTimeout:()=>1,clearTimeout:()=>{},URL,
   fetch: async (url, options = {}) => {
     requests.push({url,options});
+    const candidate = candidates.find(row=>url==='/api/corpus-workspace/articles/'+row.id);
+    if (candidate) return {ok:true,status:200,json:async()=>({...candidate,
+      paragraphs:[{id:'p001',text:'正文 '+candidate.id}]})};
     if (url === '/api/v2/runs/preview') {
       const body = JSON.parse(options.body);
       const pairs = body.question_pairs || publicBank.articles.flatMap(a =>
@@ -58,7 +65,7 @@ const bootstrap = '  readRoute(); loadData();';
 assert.equal(source.split(bootstrap).length,2,'Expected one app bootstrap');
 vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/history.js'), 'utf8'), sandbox);
 vm.runInNewContext(source.replace(bootstrap,
-  '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive,dateMatches,dateControls,dateDetail,dateCheck,filteredCandidates};'), sandbox);
+  '  globalThis.__offline = {state,readRoute,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive,dateMatches,dateControls,dateDetail,dateCheck,filteredCandidates};'), sandbox);
 const api = sandbox.__offline, state = api.state;
 
 async function main() {
@@ -302,6 +309,88 @@ async function main() {
   assert.match(diagnosis,/unit 非空，模型意图未定/);
   assert.match(diagnosis,/答案正确性得分 · 0/);
   assert.match(diagnosis,/无原文条件/);
+  checks++;
+
+  // Both library tabs share one destination in the sidebar, including old bookmarks.
+  const beforeLibrary = requests.length;
+  state.articles = [
+    {id:'demo-a',title:'演示甲',text:'甲正文',questions:[]},
+    {id:'demo-b',title:'演示乙',text:'乙正文',questions:[{prompt:'演示题干',answer:'参考文本'}]},
+    {id:'workspace',title:'保留字同名文章',text:'同名文章正文',questions:[]}
+  ];
+  state.workspace = {articles:candidates,counts:{total:candidates.length}};
+  const libraryPage = async (hash,route,id='') => {
+    sandbox.location.hash=hash;
+    api.readRoute();
+    await new Promise(resolve=>setImmediate(resolve)); // Settle the mocked candidate preview.
+    assert.equal(state.route,route);
+    assert.equal(state.routeId,id);
+    const nav=element('#navigation').innerHTML, body=element('#main').innerHTML;
+    assert.equal((nav.match(/href="#library"/g)||[]).length,1);
+    assert.doesNotMatch(nav,/href="#(?:workspace|library:workspace)"|演示题库|题库建设/);
+    assert.match(nav,/<a\b(?=[^>]*href="#library")(?=[^>]*aria-current="page")[^>]*>/);
+    assert.equal(element('#page-label').textContent,'题库');
+    for (const [target,label,active] of [['#library','演示题库','library'],['#library:workspace','题库建设','workspace']]) {
+      const link = (body.match(/<a\b[^>]*>[\s\S]*?<\/a>/g)||[]).find(a=>a.includes('href="'+target+'"') && a.includes(label));
+      assert.ok(link,'Missing tab '+label);
+      assert.equal(link.includes('aria-current="page"'),route===active);
+    }
+    return body;
+  };
+  assert.match(await libraryPage('#library','library'),/id="article-search"/);
+  assert.match(await libraryPage('#library:article:workspace','library','workspace'),/同名文章正文/);
+  const demoPage = await libraryPage('#library:demo-b','library','demo-b');
+  assert.equal(state.selectedArticle,'demo-b');
+  assert.match(demoPage,/演示题干/);
+  assert.match(demoPage,/参考文本/);
+  assert.match(demoPage,/data-action="import"/);
+  checks++;
+
+  for (const prefix of ['#workspace','#library:workspace']) {
+    assert.match(await libraryPage(prefix,'workspace'),/id="candidate-language"/);
+    for (const candidate of candidates) {
+      const detail = await libraryPage(prefix+':'+candidate.id,'workspace',candidate.id);
+      assert.equal(state.selectedCandidate,candidate.id);
+      assert.ok(detail.includes('正文 '+candidate.id));
+      assert.match(detail,/核对日期出处/);
+    }
+  }
+  checks++;
+
+  assert.match(await libraryPage('#library','library'),/演示题干/);
+  assert.equal(state.selectedArticle,'demo-b');
+  assert.equal(state.selectedCandidate,'sample-en');
+  assert.ok(requests.slice(beforeLibrary).every(r=>(r.options.method||'GET')==='GET'
+    && r.url.startsWith('/api/corpus-workspace/articles/')));
+  checks++;
+  state.candidateLanguage='zh';
+  state.candidateDrafts=true;
+  state.candidateQuery='不存在';
+  const reopened=await libraryPage('#library:workspace:sample-en','workspace','sample-en');
+  assert.match(reopened,/正文 sample-en/);
+  assert.equal(state.candidateLanguage,'all');
+  assert.equal(state.candidateDrafts,false);
+  state.search='演示甲';
+  assert.match(await libraryPage('#library:article:demo-b','library','demo-b'),/乙正文/);
+  assert.equal(state.search,'');
+  checks++;
+
+  // Only expose the draft for a matching source version and escape its evidence.
+  const relatedUrl='https://example.org/reading';
+  state.articles[1].source_url=relatedUrl;
+  candidates[1].source_url=relatedUrl;
+  candidates[1].annotation_question_count=1;
+  state.candidateDetail={...candidates[1],annotation_preview:[{
+    source_hash_matches:true, source_cluster_id:'sample-en', paragraphs:[{id:'p001',text:'<draft>'}],
+    human_review_count:0, questions:[{kind:'short',prompt:'草稿题干',answers:['甲'],evidence_sets:[['p001']]}]
+  }]};
+  const draftPage=await libraryPage('#library:workspace:sample-en','workspace','sample-en');
+  assert.match(draftPage,/查看同源演示文章/);
+  assert.match(draftPage,/草稿题干/);
+  assert.match(draftPage,/&lt;draft&gt;/);
+  state.candidateDetail.annotation_preview[0].source_hash_matches=false;
+  assert.doesNotMatch(await libraryPage('#library:workspace','workspace'),/草稿题干/);
+  assert.match(await libraryPage('#library','library'),/查看同源候选正文/);
   checks++;
   console.log(JSON.stringify({offline_checks:checks,network_calls:0,model_calls:0,status:'passed'}));
 }

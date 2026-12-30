@@ -69,7 +69,7 @@ class ComparisonHTTP(unittest.TestCase):
         self.assertIn("script-src 'self'", headers["Content-Security-Policy"])
         self.assertIn(b'__PAIR_DATA__', html)
         self.assertNotIn(b'rows_sha256', html)
-        for path in ("/paired-loader.js", "/paired-view.js"):
+        for path in ("/paired-loader.js", "/paired-view.js", "/history.js"):
             status, headers, _ = self.request(path, token=False)
             self.assertEqual(status, 200)
             self.assertIn("javascript", headers["Content-Type"])
