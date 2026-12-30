@@ -20,11 +20,14 @@ VERSION = "reading-live-demo-v1-20261026"
 BANK_ID = "dev-expanded-20261020"
 BANK_SHA256 = "8d37696d74067a2095f800192e8398b85f72d1ef09ca254f0da3f0ffb2c99a3f"
 ACTIVE = {"queued", "running"}
+FULL_QUESTIONS = tuple(f"q{i:02d}" for i in range(1, 9))
 SPECS = (
     ("zh-quick", "中文 · 单题速跑", "zh-cas-1cf079b15eb7-dev20261020", ("q01",)),
     ("zh-reading", "中文 · 三题阅读", "zh-cas-1cf079b15eb7-dev20261020", ("q01", "q03", "q07")),
     ("en-quick", "English · 单题速跑", "en-nasa-2b3fb9c367c3-dev20261020", ("q01",)),
     ("en-reading", "English · 三题阅读", "en-nasa-2b3fb9c367c3-dev20261020", ("q01", "q03", "q07")),
+    ("zh-full", "中文 · 整篇八题", "zh-cas-1cf079b15eb7-dev20261020", FULL_QUESTIONS),
+    ("en-full", "English · 整篇八题", "en-nasa-2b3fb9c367c3-dev20261020", FULL_QUESTIONS),
 )
 ARTICLE_PUBLIC_FIELDS = ("id", "title", "language", "published_at", "source_url", "paragraphs",
                          "source_cluster_id", "presented_text_sha256", "first_published_at",

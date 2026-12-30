@@ -447,6 +447,14 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if path == "/api/history":
                         return self.json(catalog(ROOT, all_objects("run")))
+                    if path == "/api/history/abilities":
+                        from .abilities import ability_data
+                        params = urllib.parse.parse_qs(url.query, keep_blank_values=True)
+                        if not params:
+                            return self.json(ability_data(ROOT))
+                        if set(params) != {"cohort"} or len(params["cohort"]) != 1:
+                            return self.json({"error": "请选择一组历史题目"}, 400)
+                        return self.json(ability_data(ROOT, params["cohort"][0]))
                     match = re.fullmatch(r"/api/history/(run-[a-f0-9]{12})", path)
                     if not match:
                         return self.json({"error": "归档记录不存在"}, 404)
@@ -534,6 +542,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("导出格式仅支持json或csv")
                 return self.send_bytes(data, mime, extra={"Content-Disposition": f'attachment; filename="{run["id"]}.{fmt}"'})
             files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/history.js": "history.js", "/styles.css": "styles.css",
+                     "/abilities.js": "abilities.js", "/abilities.css": "abilities.css",
+                     "/large-study.js": "large-study.js", "/live-charts.js": "live-charts.js", "/live-charts.css": "live-charts.css",
                      "/comparisons": "paired-pilot.html", "/paired-loader.js": "paired-loader.js",
                      "/paired-view.js": "paired-view.js"}
             if path in files:

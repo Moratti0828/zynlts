@@ -23,10 +23,12 @@ RUN chmod -R a=rX backend frontend data docs scripts evidence output
 USER 10001:10001
 # Check the packaged archive as the runtime user, without a server or a model.
 RUN python -B -S -c "from pathlib import Path; from backend.history import catalog; \
+    from backend.abilities import ability_data; \
     from scripts.render_paired_pilot import build_data; root = Path.cwd(); \
     studies = catalog(root, []); \
     [build_data(root / 'evidence' / item['id']) for item in studies['comparisons']]; \
-    (root / 'frontend/history.js').read_bytes()"
+    ability_data(root); \
+    [(root / 'frontend' / name).read_bytes() for name in ('history.js', 'abilities.js', 'abilities.css', 'large-study.js', 'live-charts.js', 'live-charts.css')]"
 VOLUME ["/app/var"]
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

@@ -6,6 +6,11 @@
 !frontend/index.html
 !frontend/app.js
 !frontend/history.js
+!frontend/abilities.js
+!frontend/abilities.css
+!frontend/large-study.js
+!frontend/live-charts.js
+!frontend/live-charts.css
 !frontend/styles.css
 !frontend/paired-loader.js
 !frontend/paired-pilot.html

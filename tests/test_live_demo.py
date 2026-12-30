@@ -44,7 +44,10 @@ class LiveDemoContract(unittest.TestCase):
             value = live_demo.status(server)
         self.assertTrue(value["ready"])
         self.assertEqual(value["model_calls"], 0)
-        self.assertEqual(len(value["presets"]), 4)
+        self.assertEqual(value["default_preset_id"], "zh-quick")
+        self.assertEqual([(p["id"], p["question_count"]) for p in value["presets"]],
+                         [("zh-quick", 1), ("zh-reading", 3), ("en-quick", 1), ("en-reading", 3),
+                          ("zh-full", 8), ("en-full", 8)])
         self.assertTrue(all(call.args[0].endswith("/api/tags") for call in request.call_args_list))
         for preset in value["presets"]:
             for question in preset["questions"]:
@@ -117,6 +120,28 @@ class LiveDemoContract(unittest.TestCase):
         self.assertEqual(run["config"]["runner_version"], experiment_v2.RUNNER_VERSION)
         self.assertTrue(run["live_demo"]["full_passage"])
         queue.submit.assert_called_once_with(experiment_v2.execute_run, run["id"], server)
+
+    def test_full_presets_use_all_questions_of_the_same_article_once(self):
+        bank = experiment_v2.banks(server)[live_demo.BANK_ID]
+        for language, article_id in (("zh", "zh-cas-1cf079b15eb7-dev20261020"),
+                                     ("en", "en-nasa-2b3fb9c367c3-dev20261020")):
+            with self.subTest(language=language):
+                args = dict(preset_id=f"{language}-full", client_request_id=f"demo-eight-{language}")
+                first, queue = self.create(**args)
+                run = first["run"]
+                source = next(a for a in bank["articles"] if a["id"] == article_id)
+                self.assertEqual(run["progress"], {"done": 0, "total": 8})
+                self.assertEqual(run["config"]["question_limit"], 8)
+                self.assertEqual([(task["article_id"], task["question_id"]) for task in run["plan"]],
+                                 [(article_id, q["id"]) for q in source["questions"]])
+                self.assertFalse(run["formal"])
+                queue.submit.assert_called_once_with(experiment_v2.execute_run, run["id"], server)
+                second, retry_queue = self.create(**args)
+                self.assertEqual(second["id"], first["id"])
+                self.assertTrue(second["reused"])
+                retry_queue.submit.assert_not_called()
+                # Release this mocked run before testing the other language.
+                server.put("run", run["id"], {**run, "status": "cancelled"})
 
     def test_retry_same_request_returns_same_run_without_new_generation(self):
         first, queue1 = self.create()

@@ -63,6 +63,9 @@ const sandbox = {
 const source = fs.readFileSync(path.join(root, 'frontend/app.js'), 'utf8');
 const bootstrap = '  readRoute(); loadData();';
 assert.equal(source.split(bootstrap).length,2,'Expected one app bootstrap');
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/live-charts.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/large-study.js'), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/abilities.js'), 'utf8'), sandbox);
 vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/history.js'), 'utf8'), sandbox);
 vm.runInNewContext(source.replace(bootstrap,
   '  globalThis.__offline = {state,readRoute,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive,dateMatches,dateControls,dateDetail,dateCheck,filteredCandidates};'), sandbox);

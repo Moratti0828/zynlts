@@ -19,8 +19,8 @@ const questions = [
 const article = {id:'demo-article',title:'正文 <img src=x onerror=alert(1)>',language:'zh',published_at:'2026-10-10',source_url:'https://example.org/article',
   scope:'full',paragraphs:[{id:'p01',text:'必须完整保留的第一段。'},{id:'p02',text:'必须完整保留的最后一段。'}],questions};
 const draftBank = {id:'draft-bank',bank_version:'test',bank_sha256:'draft-hash',formal_eligible:false,articles:[article]};
-const presets = ['zh','en'].flatMap((language) => [1,3].map((n) => ({id:`${language}-${n===1?'quick':'reading'}`,label:`${language} ${n}题`,
-  language,question_count:n,bank_id:'draft-bank',article:{...article,language},questions:questions.slice(0,n),formal:false})));
+const presets = ['zh','en'].flatMap((language) => [1,3,8].map((n) => ({id:`${language}-${n===1?'quick':n===8?'full':'reading'}`,label:`${language} ${n}题`,
+  language,question_count:n,bank_id:'draft-bank',article:{...article,language},questions:Array.from({length:n},(_,i)=>({...questions[i%3],id:'q0'+(i+1)})),formal:false})));
 const status = {version:'test-demo-v1',ready:true,status:'ready',problems:[],deployment:{label:'测试平台',hostname:'test-host',model_connection_note:'平台后端所在主机的模型服务'},
   models:[{id:'baseline',name:'可用模型',model:'baseline:7b',available:true,base_url:'http://127.0.0.1:11435',
     compatible_preset_ids:presets.map((p)=>p.id),demo_context_tokens:8192,compatibility:Object.fromEntries(presets.map((p)=>[p.id,{allowed:true,num_ctx:8192}]))},
@@ -78,6 +78,9 @@ function harness({stored=new Map(),origin='http://localhost:8877',token='',run=r
       throw new Error('Unexpected URL: '+url);
     },
   };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/live-charts.js'), 'utf8'),sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/large-study.js'), 'utf8'),sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/abilities.js'), 'utf8'),sandbox);
   vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/history.js'), 'utf8'),sandbox);
   vm.runInNewContext(source.replace(bootstrap,
     '  globalThis.__test = {state,demo,historyView,readRoute,renderNavigation,loadDemoStatus,loadDemoRun,launchDemo,cancelDemo,demoCanLaunch,demoCompatible,renderDemo,renderDemoProgress,chooseDemoPreset,restoreDemo,rememberDemo,stopDemoPolling};'),sandbox);
@@ -112,7 +115,7 @@ async function main() {
   assert.ok(landing.requests.every(r=>r.url==='/api/history' && (r.options.method||'GET')==='GET'));
   checks++;
   const h=harness({token:'fixture-token'}), {api}=h;
-  h.sandbox.location.hash='#demo';
+  h.sandbox.location.hash='#demo:quick';
   api.readRoute(); await settle();
   assert.equal(api.state.route,'demo'); assert.equal(api.demo.presetId,'zh-quick'); assert.equal(api.demo.modelId,'baseline');
   assert.equal(launches(h).length,0); assert.equal(api.demoCanLaunch(),true); checks++;
@@ -123,6 +126,8 @@ async function main() {
   assert.match(html,/未完成人审/); assert.match(html,/平台后端所在主机/);
   assert.equal(api.demoCompatible(api.demo.data.models[1]),false); assert.equal(api.demoCompatible(api.demo.data.models[2]),false); checks++;
 
+  api.demo.count=8; api.chooseDemoPreset();
+  assert.equal(api.demo.presetId,'zh-full'); assert.match(api.renderDemo(),/8<\/strong> 次模型调用/);
   api.demo.language='en'; api.demo.count=3; api.chooseDemoPreset();
   assert.equal(api.demo.presetId,'en-reading'); assert.match(api.renderDemo(),/3<\/strong> 次模型调用/);
   assert.equal(launches(h).length,0); checks++;
@@ -142,6 +147,7 @@ async function main() {
 
   const restored=harness({stored:h.stored,run:runFixture('completed')});await restored.api.loadDemoStatus();await settle();
   assert.equal(restored.api.demo.runId,runId);assert.equal(restored.api.demo.run.status,'completed');assert.equal(launches(restored).length,0);
+  assert.match(restored.api.renderDemoProgress(),/本轮结果图/);
   const isolated=harness({stored:h.stored,origin:'http://localhost:8787'});isolated.api.restoreDemo();
   assert.equal(isolated.api.demo.runId,'');checks++;
 
@@ -206,7 +212,10 @@ async function main() {
     assert.equal(studio.element('#page-label').textContent,'现场演示');
     return studio.element('#main').innerHTML;
   };
-  const quick=await open('#demo');
+  const batch=await open('#demo');
+  assert.match(batch,/大规模测评/);assert.match(batch,/100 \/ 160 \/ 320 题/);
+  assert.doesNotMatch(batch,/data-action="demo-launch"/);
+  const quick=await open('#demo:quick');
   assert.match(quick,/href="#demo:custom"/);
   assert.match(quick,/data-action="demo-launch"/);
   assert.doesNotMatch(quick,/data-action="launch-v2"/);
@@ -225,7 +234,7 @@ async function main() {
 
   const pair=JSON.stringify([article.id,questions[1].id]);
   studio.element('#main').listeners.change({target:{dataset:{v2Question:pair},checked:true}});
-  await open('#demo');
+  await open('#demo:quick');
   assert.equal(demo.presetId,'en-reading');
   const legacy=await open('#v2experiment');
   assert.equal(state.route,'v2experiment');
@@ -346,7 +355,7 @@ async function main() {
 
   assert.match(await navigate('#experiment'),/4,054/);
   assert.match(await navigate('#experiment:errors:unit'),/题库标为可答/);
-  assert.match(await navigate('#demo'),/data-action="demo-launch"/);
+  assert.match(await navigate('#demo:quick'),/data-action="demo-launch"/);
   checkStudioNav(diagnostic);
   assert.ok(diagnostic.requests.every(r=>!r.options.method || r.options.method==='GET'));
   assert.equal(launches(diagnostic).length,0);

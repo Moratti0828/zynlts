@@ -235,15 +235,18 @@
     $('#token-button').textContent = token() ? '令牌已设置' : '访问令牌';
   }
   // Old V1 setup is still reachable under #experiment:legacy.
+  const abilities = window.createAbilities({api, esc, svg, state, render});
   const historyView = window.createReadingHistory?.({
+    abilities,
     api, esc, date, number, svg, state, render,
     errorGroup: error => archiveReasons.find(item => item.error === error)?.id || 'other',
     renderAnswer: (run, row, i) => run.protocol === 'reading-experiment-v2'
       ? renderV2ResultForRun(run,row,i) : renderResult(row,i,run)
   });
-  const overview = window.createReadingOverview({api, esc, date, number, svg, state, render, statusBadge, typeLabel});
+  const overview = window.createReadingOverview({abilities, api, esc, date, number, svg, state, render, statusBadge, typeLabel});
   const methodView = window.createMethodology?.({api, esc, svg, markdown, state, render});
-  let routeRevision = 0;
+  let routeRevision = 0, answerPage=0;
+  const largeStudy=window.createLargeStudy({state,esc,svg,api,render,toast,abilities,revision:()=>routeRevision});
   function positionArchive() {
     if (state.routeId === 'errors') window.scrollTo?.({top:0,behavior:'instant'});
     else if (archiveState.data) main.querySelector('.archive-detail')?.scrollIntoView?.({block:'start'});
@@ -265,6 +268,8 @@
     }
     if (state.route === 'archive' && !state.routeId) state.routeId = 'errors';
     // Keep the original deep link and use separate loading / polling lifecycles within the studio.
+    if (state.route === 'demo' && !state.routeId) state.route='batch';
+    if (state.route === 'batch') largeStudy.enter();
     if (state.route === 'demo' && state.routeId === 'custom') {
       state.route = 'v2experiment';
       state.routeId = '';
@@ -286,6 +291,10 @@
     }
     stopPolling();
     stopDemoPolling();
+    if (state.route === 'run') {
+      answerPage=0;
+      state.resultModel=state.resultView=state.resultLanguage='all';
+    }
     if (state.route !== 'run') { state.run = null; state.runError = ''; }
     render();
     if (state.route === 'archive') positionArchive();
@@ -293,20 +302,20 @@
     if (state.route === 'workspace' && state.loaded) selectWorkspaceCandidate();
     if (state.route === 'v2experiment' && state.loaded && !state.bankLoading && state.bankId && state.bank?.id !== state.bankId) loadBank(state.bankId);
     if (state.route === 'demo' && !demo.loading) loadDemoStatus();
-    if (state.route !== previous && ['demo','v2experiment','run'].includes(state.route)) window.scrollTo?.({top:0,behavior:'instant'});
+    if (state.route !== previous && ['demo','batch','v2experiment','run'].includes(state.route)) window.scrollTo?.({top:0,behavior:'instant'});
   }
   function renderNavigation() {
     const items = [['overview','概览'],['demo','现场演示'],['experiment','历史实验'],['library','题库'],['models','模型管理'],['methodology','评价方法']];
     const active = state.route === 'run' ? (state.run?.protocol === 'reading-experiment-v2' ? 'demo' : 'experiment')
-      : state.route === 'workspace' ? 'library' : state.route === 'archive' ? 'experiment' : state.route === 'v2experiment' ? 'demo' : state.route;
+      : state.route === 'workspace' ? 'library' : state.route === 'archive' ? 'experiment' : ['batch','v2experiment'].includes(state.route) ? 'demo' : state.route;
     $('#navigation').innerHTML = items.map(([key,label]) => `<a class="nav-item ${active === key ? 'active' : ''}" href="#${key}" ${active === key ? 'aria-current="page"' : ''}>${svg(key)}<span>${label}</span></a>`).join('');
     $('#page-label').textContent = state.route === 'run' ? '实验详情' : items.find(([key]) => key === active)?.[1] || '概览';
     document.title = `${$('#page-label').textContent} · 阅见 Reading Bench`;
   }
   function render() {
     renderNavigation();
-    if (!state.loaded && !['overview','demo','v2experiment','archive','methodology'].includes(state.route) && !(state.route === 'experiment' && state.routeId !== 'legacy')) return;
-    const views = {demo:renderStudio,archive:renderArchive,overview:overview.view,library:renderLibrary,workspace:renderWorkspace,experiment:state.routeId === 'legacy' ? renderExperiment : renderHistory,v2experiment:renderStudio,run:renderRun,models:renderModels,methodology:renderMethodology};
+    if (!state.loaded && !['overview','demo','batch','v2experiment','archive','methodology'].includes(state.route) && !(state.route === 'experiment' && state.routeId !== 'legacy')) return;
+    const views = {batch:renderStudio,demo:renderStudio,archive:renderArchive,overview:overview.view,library:renderLibrary,workspace:renderWorkspace,experiment:state.routeId === 'legacy' ? renderExperiment : renderHistory,v2experiment:renderStudio,run:renderRun,models:renderModels,methodology:renderMethodology};
     const browsing = state.route === 'workspace' || state.route === 'library';
     const focus = browsing && document.activeElement?.id === 'candidate-search' ? document.activeElement : null;
     const cursor = focus?.selectionStart;
@@ -458,19 +467,22 @@
       <div class="progress-track demo-progress" role="progressbar" aria-label="已记录调用进度" aria-valuemin="0" aria-valuemax="${Math.max(1,total)}" aria-valuenow="${Math.min(done,total)}"><div class="progress-fill" style="width:${total ? Math.min(100,done / total * 100) : 0}%"></div></div>
       <p class="demo-live-note" role="status">${demo.runError ? '连接中断，以下保留上次读取到的真实记录。' : waiting ? '首个响应尚未返回，模型可能正在加载或推理；进度只在记录实际响应后更新。' : active ? '后台继续逐题运行，回答返回后自动更新。刷新页面可恢复同一次运行。' : done < total ? '运行未完成，未执行题不会显示为成功。可进入完整报告查看与续跑。' : errors ? '调用已记录完毕，错误与原始响应均保留；完成不代表所有题都答对。' : '已保存全部回答、评分与原始响应。少量演示题不能代表模型总体能力。'}</p>
       ${demo.runError ? `<div class="notice error" role="alert">${esc(demo.runError)}<div class="read-more"><button type="button" class="button button-small button-secondary" data-action="demo-reconnect">恢复读取，不重复运行</button></div></div>` : ''}${run.error ? `<div class="notice error" role="alert">${esc(run.error)}</div>` : ''}
+      ${window.renderLiveCharts(run,{esc,compact:true})}
       <div class="demo-run-actions actions">${active ? `<button class="button button-danger button-small" type="button" data-action="demo-cancel" ${demo.starting ? 'disabled' : ''}>停止后续题目</button>` : ''}<a class="button button-secondary button-small" href="#run:${esc(run.id)}">完整报告 ${svg('arrow')}</a><button class="button button-quiet button-small" type="button" data-demo-export="json">${svg('download')}JSON</button><button class="button button-quiet button-small" type="button" data-demo-export="csv">CSV</button></div>
       <p class="demo-record-meta"><span class="mono">${esc(run.id)}</span><span>创建于 ${date(run.created_at,true)}</span><span>${demo.lastRead ? '最近读取 '+date(demo.lastRead,true) : '等待读取'}</span></p>
       ${results.length ? `<div class="demo-result-list">${results.map((r,index) => renderV2ResultForRun(run,r,index)).join('')}</div>` : `<div class="demo-answer-wait"><span class="spinner"></span><span>${active ? '等待第一条真实回答…' : '本次尚无已记录回答。'}</span></div>`}</section>`;
   }
   function renderStudio() {
     const custom = state.route === 'v2experiment';
-    const content = custom && !state.loaded ? '<div class="loading-screen"><span class="spinner"></span>正在读取题库与模型…</div>'
+    const batch = state.route === 'batch';
+    const content = batch ? largeStudy.view() : custom && !state.loaded ? '<div class="loading-screen"><span class="spinner"></span>正在读取题库与模型…</div>'
       : custom ? renderV2Experiment() : renderDemo();
     return `<div class="demo-page studio">
-      <header class="studio-title"><h1>让模型，现场读一篇。</h1><a href="#experiment">历史实验 ${svg('arrow')}</a></header>
+      <header class="studio-title"><h1>${batch?'大规模阅读测评':custom?'自选阅读实验':'快速联调'}</h1>${batch && abilities.sampleLink() || `<a href="#experiment">历史实验 ${svg('arrow')}</a>`}</header>
       <nav class="studio-modes" aria-label="选择测评方式">
-        <a href="#demo" ${custom ? '' : 'aria-current="page"'}>${svg('play')}<span><strong>快速演示</strong><small>中英文预设 · 1 题或 3 题</small></span></a>
+        <a href="#demo" ${batch ? 'aria-current="page"' : ''}>${svg('experiment')}<span><strong>大规模测评</strong><small>100 / 160 / 320 题</small></span></a>
         <a href="#demo:custom" ${custom ? 'aria-current="page"' : ''}>${svg('library')}<span><strong>自选实验</strong><small>自选文章和题目 · 多模型对比</small></span></a>
+        <a href="#demo:quick" ${!custom && !batch ? 'aria-current="page"' : ''}>${svg('play')}<span><strong>快速联调</strong><small>小样本检查</small></span></a>
       </nav>
       ${content}
       ${renderStudioHistory()}
@@ -487,7 +499,7 @@
       <button type="button" class="button button-small button-quiet" data-action="refresh-runs">${svg('refresh')}刷新记录</button></div>
       ${runs.length ? `<div class="panel studio-records">${runRows(runs.slice(0,6),true)}
         ${runs.length > 6 ? `<details><summary>其余 ${runs.length-6} 次运行</summary>${runRows(runs.slice(6),true)}</details>` : ''}</div>`
-        : '<p class="muted">开始测评后，可以在这里找回两种模式的报告。</p>'}</section>`;
+        : '<p class="muted">开始测评后，可以在这里找回测评报告。</p>'}</section>`;
   }
   function renderDemo() {
     const data = demo.data, preset = selectedDemoPreset(), model = selectedDemoModel();
@@ -498,7 +510,7 @@
       ${demo.error ? `<div class="notice error demo-error" role="alert">${esc(demo.error)}</div>` : ''}
       ${!data ? `<section class="panel demo-unavailable">${demo.loading ? '<div class="loading-screen"><span class="spinner"></span><p>正在检查模型连接与可运行材料…</p></div>' : empty('尚未连接演示服务','请确认平台已启动。服务器部署请保持连接隧道，本地部署请确认模型服务已运行。','<button class="button button-secondary" type="button" data-action="demo-refresh">重新检查连接</button>','models')}</section>` : `<div class="demo-workbench"><aside class="demo-controls panel"><div class="demo-panel-heading"><span class="eyebrow">01 / 准备运行</span><h2>这一场，怎么读？</h2></div>
       <fieldset class="demo-choice-group" ${locked ? 'disabled' : ''}><legend>阅读语言</legend><div class="segment"><button type="button" data-demo-language="zh" aria-pressed="${demo.language === 'zh'}">中文<span>Chinese</span></button><button type="button" data-demo-language="en" aria-pressed="${demo.language === 'en'}">英文<span>English</span></button></div></fieldset>
-      <fieldset class="demo-choice-group" ${locked ? 'disabled' : ''}><legend>本次题量</legend><div class="segment"><button type="button" data-demo-count="1" aria-pressed="${demo.count === 1}">单题快跑<span>验证完整流程</span></button><button type="button" data-demo-count="3" aria-pressed="${demo.count === 3}">三题阅读<span>答案、证据与拒答</span></button></div></fieldset>
+      <fieldset class="demo-choice-group" ${locked ? 'disabled' : ''}><legend>本次题量</legend><div class="segment"><button type="button" data-demo-count="1" aria-pressed="${demo.count === 1}">单题快跑<span>验证完整流程</span></button><button type="button" data-demo-count="3" aria-pressed="${demo.count === 3}">三题阅读<span>检查拒答</span></button><button type="button" data-demo-count="8" aria-pressed="${demo.count === 8}">整篇八题<span>完整题单</span></button></div></fieldset>
       <label class="field demo-model-field" for="demo-model">调用哪个模型<select id="demo-model" ${locked ? 'disabled' : ''}>${(data.models || []).length ? (data.models || []).map((m) => `<option value="${esc(m.id)}" ${m.id === demo.modelId ? 'selected' : ''} ${!demoCompatible(m,preset) ? 'disabled' : ''}>${esc(m.name)}${!m.available ? ' · 未连接' : !demoCompatible(m,preset) ? ' · 此材料暂不兼容' : ''}</option>`).join('') : '<option value="">暂无模型连接</option>'}</select></label>
       ${model ? `<div class="demo-model-note"><strong>${esc(model.model)}</strong><span>${esc(data.deployment?.model_connection_note || '推理由当前平台后端调用已配置的模型服务。')}</span></div>` : '<p class="demo-model-note">暂无兼容的可用模型，请检查连接或前往模型管理。</p>'}
       ${(data.problems || []).length ? `<div class="notice demo-problems">${data.problems.map(esc).join('<br>')}${data.active_run?.id && data.active_run.id !== demo.runId ? `<br><a href="#run:${esc(data.active_run.id)}">查看正在运行的实验</a>` : ''}</div>` : ''}
@@ -968,7 +980,7 @@
     if (!Number.isInteger(c.max_tokens) || c.max_tokens < 64 || c.max_tokens > 2048 || !Number.isFinite(c.temperature) || c.temperature < 0 || c.temperature > 1) { toast('输出 Token 须为 64–2048 的整数，Temperature 须在 0–1 之间。',true); return; }
     state.busy = true; render();
     try {
-      const pairs = v2PlannedPairs(), bankHash = state.bank.bank_sha256;
+      const pairs = v2PlannedPairs();
       const generation = bankGeneration, route = state.route, revision = routeRevision;
       const payload = v2RunPayload(pairs), body = JSON.stringify(payload);
       const preview = await api('/api/v2/runs/preview',{method:'POST',body});
@@ -978,19 +990,7 @@
           body !== JSON.stringify(v2RunPayload(v2PlannedPairs()))) {
         throw new Error('预览期间实验设置已变更，尚未启动。请核对后重新运行。');
       }
-      const total = state.bank.articles.reduce((n, article) => n + article.questions.length, 0);
-      if (preview.version !== 'reading-selection-v2' || preview.source_bank_sha256 !== bankHash ||
-          preview.rule !== (payload.question_pairs ? 'question_pairs' : 'article_order') ||
-          preview.selected_questions !== pairs.length || preview.source_bank_questions !== total ||
-          !['prompt_version', 'runner_version', 'grader_version'].every(k =>
-            typeof preview.versions?.[k] === 'string' && preview.versions[k].trim()) ||
-          !preview.selection_sha256 || !Array.isArray(preview.question_pairs) ||
-          preview.question_pairs.length !== pairs.length || !pairs.every((p,i) =>
-            p.article_id === preview.question_pairs[i].article_id && p.question_id === preview.question_pairs[i].question_id)) {
-        throw new Error('服务器选题与页面清单不一致，请刷新题库后重新核对。');
-      }
-      payload.expected_selection_sha256 = preview.selection_sha256;
-      payload.expected_versions = preview.versions;
+      Object.assign(payload,window.checkStudyPreview(preview,state.bank,pairs,!!payload.question_pairs));
       const data = await api('/api/v2/runs',{method:'POST',body:JSON.stringify(payload)});
       if (!data.id) throw new Error('服务器未返回实验编号。');
       if (revision === routeRevision && state.route === route) location.hash = `run:${data.id}`;
@@ -1009,7 +1009,7 @@
       const snapshot = {...run}; delete snapshot.results;
       if (index >= 0) state.runs[index] = snapshot; else state.runs.unshift(snapshot);
       renderRunPreservingFocus();
-      if (isActive(run)) pollTimer = setTimeout(() => loadRun(id,true),1500);
+      if (isActive(run)) pollTimer = setTimeout(() => loadRun(id,true),run.progress?.total>=100?4500:1500);
     } catch (error) {
       if (state.route !== 'run' || state.routeId !== id || generation !== pollGeneration) return;
       state.runLoading = false; state.runError = error.message;
@@ -1087,17 +1087,27 @@
     const filtered = results.filter((r) => (state.resultModel === 'all' || r.model_id === state.resultModel) && (state.resultLanguage === 'all' || r.language === state.resultLanguage) && (state.resultView === 'all' || (state.resultView === 'errors' ? !!(r.error || r.metrics?.error) : !r.error && !r.metrics?.error && Number(r.metrics?.answer_correct) < 1)));
     const canResume = !isActive(run) && done < total;
     const noContext = config.mode === 'no_context';
-    return `<a class="studio-back" href="${run.live_demo ? '#demo' : '#demo:custom'}">← 返回现场演示</a><div class="page-heading run-header"><div><span class="eyebrow">READING EXPERIMENT V2 · ${publicReference ? '公开历史参考' : draft ? '开发诊断' : '冻结题库实验'}</span><h1>回答、证据，各自验证。</h1><div class="run-meta"><span class="mono">${esc(run.id)}</span><span>${date(run.created_at,true)}</span>${statusBadge(run.status)}</div><div class="run-meta"><span>${noContext ? '无文章对照' : '提供文章'}</span><span>题库 ${esc(config.bank_id || bank.id || bank.bank_version || '—')}</span><span>Temperature ${esc(config.temperature ?? '—')}</span><span>输出 ${esc(config.max_tokens ?? '—')} Tokens</span><span>上下文 ${esc(config.num_ctx ?? '未记录')} Tokens</span></div></div><div class="actions">${isActive(run) ? '<button type="button" class="button button-danger" data-action="cancel-run">取消后续调用</button>' : canResume ? '<button type="button" class="button button-primary" data-action="resume-v2" '+(state.busy ? 'disabled' : '')+'>'+svg('play')+'续跑未完成题</button>' : ''}<button type="button" class="button button-secondary button-small" data-export="json">${svg('download')}JSON</button><button type="button" class="button button-secondary button-small" data-export="csv">${svg('download')}CSV</button></div></div>
+    return `<a class="studio-back" href="${run.live_demo ? '#demo:quick' : config.question_limit>=100 ? '#demo' : '#demo:custom'}">← 返回现场演示</a><div class="page-heading run-header"><div><span class="eyebrow">READING EXPERIMENT V2 · ${publicReference ? '公开历史参考' : draft ? '开发诊断' : '冻结题库实验'}</span><h1>回答、证据，各自验证。</h1><div class="run-meta"><span class="mono">${esc(run.id)}</span><span>${date(run.created_at,true)}</span>${statusBadge(run.status)}</div><div class="run-meta"><span>${noContext ? '无文章对照' : '提供文章'}</span><span>题库 ${esc(config.bank_id || bank.id || bank.bank_version || '—')}</span><span>Temperature ${esc(config.temperature ?? '—')}</span><span>输出 ${esc(config.max_tokens ?? '—')} Tokens</span><span>上下文 ${esc(config.num_ctx ?? '未记录')} Tokens</span></div></div><div class="actions">${isActive(run) ? '<button type="button" class="button button-danger" data-action="cancel-run">取消后续调用</button>' : canResume ? '<button type="button" class="button button-primary" data-action="resume-v2" '+(state.busy ? 'disabled' : '')+'>'+svg('play')+'续跑未完成题</button>' : ''}<button type="button" class="button button-secondary button-small" data-export="json">${svg('download')}JSON</button><button type="button" class="button button-secondary button-small" data-export="csv">${svg('download')}CSV</button></div></div>
       <div class="notice v2-status-notice"><strong>${publicReference ? '公开历史参考成绩，本项目未独立复核' : draft ? 'AI 草稿成绩，仅用于开发诊断' : '冻结题库成绩，须保留实际审题与版本证据'}</strong><br>${publicReference ? '原题可能已被模型训练见过，不能代表近期隐藏集表现；答案来自原始公开标注，证据仅是 span 派生代理辅助项，非人审支持链。本平台规范化评分不等于原数据集官方成绩。' : draft ? '这些参考答案没有完成独立人工审题。页面上的分数是此次真实回答的诊断结果，不能解释为正式模型排名。' : '根据当前冻结题库计分；中文与英文分别解释，未纳入自行设定的统一阅读总分。'}${noContext ? '<br>无文章组仅提供答案诊断；不评价证据，不与有文章组的联合指标作能力排名。' : ''}</div>
       ${state.runError ? `<div class="notice error" role="alert">${esc(state.runError)}<div class="read-more"><button type="button" class="button button-small button-secondary" data-action="retry-run">恢复读取</button></div></div>` : ''}${run.error ? `<div class="notice error" role="alert">${esc(run.error)}</div>` : ''}
       <div class="progress-block"><div class="progress-top"><strong>${isActive(run) ? '正在真实调用并逐题评分' : statusNames[run.status] || '实验记录'}</strong><span>${done} / ${total} 次计划调用已记录</span></div><div class="progress-track" role="progressbar" aria-label="测评进度" aria-valuemin="0" aria-valuemax="${Math.max(1,total)}" aria-valuenow="${Math.min(done,total)}"><div class="progress-fill" style="width:${total ? Math.min(100,done / total * 100) : 0}%"></div></div></div>
+      ${window.renderLiveCharts(run,{esc,compact:false})}
       <div class="run-score-grid">${stat('已记录响应',number(results.length),'实际响应或明确错误记录','experiment','次')}${stat('调用 / 格式错误',number(errors),'计零并保留，不通过重试删除','methodology','次')}${stat('尚未完成',number(Math.max(0,total-done)),'仍保留在计划分母；支持续跑','clock','次')}${stat(publicReference ? '固定参考篇章' : '固定文章',number(bank.articles?.length || 0),'正文、题目与段落 ID 留在快照','library','篇')}</div>
       <div class="notice v2-progress-note">${isActive(run) || done < total ? '实验尚未完整完成，以下分数是暂时诊断；未完成题已按零计入计划分母。' : '以下指标基于完整计划分母，已评分失败仍保留。'} 续跑只提交未完成题，已记录失败不会自动重试。</div>
       ${renderV2LanguageSummary(run,'zh')}${renderV2LanguageSummary(run,'en')}
       <details class="raw-details v2-statistics" data-detail="v2-statistics" ${state.openDetails.has('v2-statistics') ? 'open' : ''}><summary>查看置信区间与模型差值</summary><p class="metric-table-note">按文章簇重采样；开发小样本不能支撑正式比较。若单语言只有一篇文章，重采样无法估计文章间差异。</p><pre>${esc(JSON.stringify(run.evaluation?.statistics || {note:'统计结果尚未生成'},null,2))}</pre></details>
       <div class="result-toolbar"><h2>逐题记录 <span class="muted small">${filtered.length} / ${results.length}</span></h2><div class="result-filters"><label class="sr-only" for="result-model">按模型筛选</label><select id="result-model"><option value="all">全部模型</option>${(config.model_ids || []).map((id) => `<option value="${esc(id)}" ${state.resultModel === id ? 'selected' : ''}>${esc(run.snapshots?.models?.find((m) => m.id === id)?.name || id)}</option>`).join('')}</select><label class="sr-only" for="result-language">按语言筛选</label><select id="result-language"><option value="all" ${state.resultLanguage === 'all' ? 'selected' : ''}>中英文</option><option value="zh" ${state.resultLanguage === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${state.resultLanguage === 'en' ? 'selected' : ''}>英文</option></select><label class="sr-only" for="result-view">按评分筛选</label><select id="result-view"><option value="all" ${state.resultView === 'all' ? 'selected' : ''}>全部响应</option><option value="incorrect" ${state.resultView === 'incorrect' ? 'selected' : ''}>答案未正确</option><option value="errors" ${state.resultView === 'errors' ? 'selected' : ''}>调用 / 格式错误</option></select></div></div>
-      ${filtered.length ? filtered.map(renderV2Result).join('') : `<div class="panel">${empty(results.length ? '没有匹配的逐题记录' : '等待模型响应',results.length ? '调整筛选条件查看。' : '真实响应与错误会保存在这里。','','experiment')}</div>`}
+      ${filtered.length ? renderAnswerPage(filtered) : `<div class="panel">${empty(results.length ? '没有匹配的逐题记录' : '等待模型响应',results.length ? '调整筛选条件查看。' : '真实响应与错误会保存在这里。','','experiment')}</div>`}
       <details class="raw-details" data-detail="v2-run-config" ${state.openDetails.has('v2-run-config') ? 'open' : ''}><summary>查看预算核验、评分版本与固定快照</summary><p class="metric-table-note">精确预算保存 tokenizer、原生模板与完整渲染提示；草稿允许保守估算时应标明方法。全文输入超预算会明确报错，不静默截断。</p><pre>${esc(JSON.stringify({protocol:run.protocol,grader_version:run.evaluation?.grader_version,config,snapshots:run.snapshots,budget:run.budget ?? run.budget_validation ?? run.input_budget ?? null},null,2))}</pre></details>`;
+  }
+  function renderAnswerPage(rows) {
+    const size=10, pages=Math.ceil(rows.length/size);
+    answerPage=Math.min(answerPage,pages-1);
+    const start=answerPage*size;
+    const nav=pages<=1?'':`<div class="ab-top bs-pages"><span>每页 ${size} 题</span>
+      <label>答卷页 <select id="answer-page">${Array.from({length:pages},(_,i)=>
+        `<option value="${i}" ${i===answerPage?'selected':''}>${i*size+1}–${Math.min(rows.length,(i+1)*size)} / ${rows.length}</option>`).join('')}</select></label></div>`;
+    return nav+rows.slice(start,start+size).map((r,i)=>renderV2Result(r,start+i)).join('');
   }
   function renderV2Result(r, index) { return renderV2ResultForRun(state.run,r,index); }
   function renderV2ResultForRun(runRecord, r, index) {
@@ -1149,7 +1159,12 @@
   }
   function renderModels() {
     return `${heading('MODEL REGISTRY','模型管理','连接真实推理服务，记录可核查的版本、日期与连接状态。','<button class="button button-secondary" type="button" data-action="refresh-models">'+svg('refresh')+'检查连接</button>')}
-      <div class="notice" style="margin-bottom:21px"><strong>日期声明需要证据，版本需要固定。</strong>模型发布日应早于题库文章；Ollama digest 与预期 digest 匹配后才通过版本门槛。API 模型还需要提供可固定的版本声明。通过门槛仍不保证完全没有数据污染。</div>
+      <div class="notice" style="margin-bottom:21px"><strong>日期声明需要证据，版本需要固定。</strong>模型发布日应早于题库文章；Ollama digest 与预期 digest 匹配后才通过版本门槛。兼容 API 可用于开发诊断，通用接口无法核验权重摘要。</div>
+      <details class="panel bs-guide"><summary>通过 API 接入模型</summary>
+        <p>在下方「推理接口」选择 OpenAI 兼容接口，填写服务根地址（如 https://example.org/v1）与部署的模型 ID。保存时只查 /models，开始测评后才调用 /chat/completions，服务需支持 JSON 输出。</p>
+        <p>免密服务可直接登记。需要认证时，请在服务端配置专用密钥，通过后端模型登记接口指定 api_key_env。网页不接收密钥，右上角访问令牌仅用于登录本平台。</p>
+        <p>先确认服务可信、材料允许发送和费用，再进入<a href="#demo">大规模测评</a>，或在<a href="#demo:custom">自选实验</a>中选开发题库，关闭严格时间门槛和精确输入预算。</p>
+      </details>
       ${state.models.length ? `<div class="model-list">${state.models.map((m) => `<article class="model-card"><div class="model-card-top"><div><h3>${esc(m.name)}</h3><div class="provider">${m.provider === 'ollama' ? 'OLLAMA · 本地推理' : 'OPENAI 兼容接口'}</div></div>${modelBadge(m)}</div><dl class="model-info"><dt>模型标识</dt><dd class="mono">${esc(m.model)}</dd><dt>服务地址</dt><dd class="mono">${esc(m.base_url)}</dd><dt>登记原生上下文</dt><dd>${m.native_context_tokens ? number(m.native_context_tokens)+' Tokens' : '未登记'}</dd><dt>发布日期</dt><dd>${date(m.release_date)} ${m.release_source ? extLink(m.release_source,'核查来源 ↗') : '<span class="muted">来源未声明</span>'}</dd><dt>当前 Digest</dt><dd class="mono">${esc(m.digest || '尚未获取 / 未声明')}</dd><dt>预期版本</dt><dd class="mono">${esc(m.expected_digest || '尚未固定')}</dd><dt>门槛状态</dt><dd><span class="badge ${m.temporal_verified ? 'badge-success' : 'badge-gold'}">${m.temporal_verified ? '版本与日期门槛通过' : '版本或日期待核查'}</span></dd></dl>${m.status && !['ok','ready','available','connected'].includes(m.status) ? `<div class="notice ${!m.available ? 'error' : ''}">${esc(typeof m.status === 'string' ? m.status : JSON.stringify(m.status))}</div>` : ''}</article>`).join('')}</div>` : `<div class="panel" style="margin-bottom:23px">${empty('连接你的第一个模型','配置服务器上已部署的模型。平台不会使用虚构回答。','','models')}</div>`}
       <section class="panel"><div class="panel-header"><div><span class="eyebrow">添加模型连接</span><h2>让模型加入实验</h2><p>这里只保存服务配置。API 密钥由服务器环境变量提供。</p></div>${svg('plus')}</div><form id="model-form" class="model-form"><div class="field-grid"><label class="field">显示名称<input name="name" required maxlength="100" placeholder="如：Qwen 2.5 7B"></label><label class="field">推理接口<select name="provider" id="model-provider"><option value="ollama">Ollama</option><option value="openai">OpenAI 兼容接口</option></select></label><label class="field">服务地址<input name="base_url" type="url" required placeholder="http://127.0.0.1:11434"><small>填写平台服务器能访问的地址</small></label><label class="field">模型名称 / 固定版本<input name="model" required placeholder="如：qwen2.5:7b"><small>须与服务已部署的模型标识一致</small></label><label class="field">模型发布日期<input name="release_date" type="date" required><small>用模型正式发布日作为训练完成的保守上界</small></label><label class="field">发布日期证据链接<input name="release_source" type="url" required placeholder="https://…"><small>官方模型卡或公告</small></label><label class="field" style="grid-column:1 / -1">预期 Digest / 不可变版本声明<input name="expected_digest" placeholder="Ollama SHA-256 digest，或供应方不可变模型版本"><small>可在检查连接后复制当前 digest，核对可信来源并固定。只有声明日期不足以通过严格实验。</small></label></div><div class="actions"><button class="button button-primary" type="submit" ${state.busy ? 'disabled' : ''}>${svg('plus')}保存并检查模型</button></div></form></section>`;
   }
@@ -1196,6 +1211,11 @@
     } catch (error) { toast(`导入失败：${error.message}`,true); }
   }
   main.addEventListener('click', async (event) => {
+    const size=event.target.closest('[data-size]');
+    if (size) { largeStudy.action('count',size.dataset.size); return; }
+    if (event.target.closest('[data-batch-launch]')) { await largeStudy.action('start'); return; }
+    const abilityAction = event.target.closest('[data-ab]');
+    if (abilityAction) { abilities.action(abilityAction.dataset.ab); return; }
     const overviewAction = event.target.closest('[data-ov]');
     if (overviewAction) { overview.action(overviewAction.dataset.ov); return; }
     const methodAction = event.target.closest('[data-method]');
@@ -1205,7 +1225,7 @@
     const demoLanguage = event.target.closest('[data-demo-language]');
     if (demoLanguage) { if (!demoSelectionLocked() && ['zh','en'].includes(demoLanguage.dataset.demoLanguage)) { demo.language = demoLanguage.dataset.demoLanguage; chooseDemoPreset(); rememberDemo(); render(); } return; }
     const demoCount = event.target.closest('[data-demo-count]');
-    if (demoCount) { if (!demoSelectionLocked() && [1,3].includes(Number(demoCount.dataset.demoCount))) { demo.count = Number(demoCount.dataset.demoCount); chooseDemoPreset(); rememberDemo(); render(); } return; }
+    if (demoCount) { if (!demoSelectionLocked() && [1,3,8].includes(Number(demoCount.dataset.demoCount))) { demo.count = Number(demoCount.dataset.demoCount); chooseDemoPreset(); rememberDemo(); render(); } return; }
     const demoExport = event.target.closest('[data-demo-export]');
     if (demoExport) { exportRun(demoExport.dataset.demoExport,demo.run); return; }
     const evidenceButton = event.target.closest('[data-v2-evidence]');
@@ -1249,6 +1269,11 @@
     if (action === 'resume-v2') resumeV2Run();
     if (action === 'cancel-run') cancelRun();
     if (action === 'reload') loadData();
+    if (action === 'refresh-banks' && state.route==='batch') {
+      largeStudy.reset();
+      await loadData();
+      return;
+    }
     if (action === 'refresh-banks') {
       const button = event.target.closest('button'); button.disabled = true;
       try { const values = await Promise.all([api('/api/v2/banks'),api('/api/models')]); state.banks = values[0].banks || []; refreshV2Models(values[1].models || []); if (!state.banks.some((b) => b.id === state.bankId)) state.bankId = preferredBankId(); if (state.bankId) await loadBank(state.bankId); else render(); toast('已刷新真实题库与模型。'); }
@@ -1293,6 +1318,9 @@
   });
   main.addEventListener('change', (event) => {
     const el = event.target;
+    if (el.dataset.batchModel) { largeStudy.action('model',el.dataset.batchModel,el.checked); return; }
+    if (el.id==='batch-consent') { largeStudy.action('consent',null,el.checked); return; }
+    if (el.id?.startsWith('ab-')) { abilities.change(el); return; }
     if (el.id?.startsWith('hist-')) { historyView?.change(el); return; }
     if (el.id === 'demo-model') { if (!demoSelectionLocked() && demoCompatible(demo.data?.models?.find((m) => m.id === el.value))) { demo.modelId = el.value; rememberDemo(); render(); } return; }
     if (el.id === 'archive-case') { location.hash = el.value; return; }
@@ -1335,6 +1363,13 @@
     if (el.dataset.modelChoice) { if (el.checked) state.selectedModels.add(el.dataset.modelChoice); else state.selectedModels.delete(el.dataset.modelChoice); updateLaunchPreview(); }
     if (el.dataset.articleChoice) { if (el.checked) state.selectedArticles.add(el.dataset.articleChoice); else state.selectedArticles.delete(el.dataset.articleChoice); updateLaunchPreview(); }
     if (el.id === 'strict-time') { state.config.strict_time = el.checked; updateLaunchPreview(); }
+    if (el.id==='model-provider') {
+      const form=el.form.elements, remote=el.value==='openai';
+      form.base_url.placeholder=remote?'https://example.org/v1':'http://127.0.0.1:11434';
+      form.model.placeholder=remote?'服务返回的模型 ID':'如 qwen2.5:7b';
+    }
+    if (el.id==='answer-page') { answerPage=Number(el.value); renderRunPreservingFocus(); return; }
+    if (['result-model','result-view','result-language'].includes(el.id)) answerPage=0;
     if (el.id === 'result-model') { state.resultModel = el.value; renderRunPreservingFocus(); }
     if (el.id === 'result-view') { state.resultView = el.value; renderRunPreservingFocus(); }
     if (el.id === 'result-language') { state.resultLanguage = el.value; renderRunPreservingFocus(); }
@@ -1353,6 +1388,9 @@
     // An archive or directory cached under the previous token must never be reused.
     archiveState.generation++;
     Object.assign(archiveState, {data:null, loading:false, error:''});
+    abilities.clear();
+    largeStudy.reset();
+    if (state.route==='batch') largeStudy.enter();
     overview.clear();
     if (state.route === 'overview') overview.enter();
     historyView?.clear();

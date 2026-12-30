@@ -5,6 +5,7 @@ import json
 import threading
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 from backend import server
 
@@ -62,6 +63,45 @@ class ComparisonHTTP(unittest.TestCase):
             code, _, payload = self.request(path)
             self.assertEqual(code, 409)
             self.assertNotIn(b"PRIVATE_PATH", payload)
+
+    def test_abilities_loads_selected_archives_only_with_credentials(self):
+        path = "/api/history/abilities"
+        with patch("backend.abilities.ability_data", side_effect=AssertionError) as opened:
+            self.assertEqual(self.request(path, token=False)[0], 401)
+            opened.assert_not_called()
+        first = "20261020:dev-expanded-20261020:160"
+        latest = "20261025:dev-expanded-20261020:160"
+        for query, cohort, count in (("", latest, 3), ("?" + urlencode({"cohort": first}), first, 8)):
+            with self.subTest(cohort=cohort):
+                code, headers, body = self.request(path + query)
+                self.assertEqual(code, 200)
+                self.assertEqual(headers["Cache-Control"], "no-store")
+                self.assertIn("application/json", headers["Content-Type"])
+                data = json.loads(body)
+                self.assertEqual(data["cohort"], cohort)
+                self.assertIn(cohort, [g["id"] for g in data["groups"]])
+                self.assertEqual(len(data["questions"]), 160)
+                self.assertEqual(len(data["models"]), count)
+
+    def test_abilities_rejects_unknown_groups_and_redacts_archive_errors(self):
+        path = "/api/history/abilities"
+        for cohort in ("20261025:dev-expanded-20261020:999", "../output"):
+            self.assertEqual(self.request(path + "?" + urlencode({"cohort": cohort}))[0], 404)
+        with patch("backend.abilities.ability_data", side_effect=ValueError("PRIVATE_PATH")):
+            status, _, body = self.request(path)
+            self.assertEqual(status, 409)
+            self.assertNotIn(b"PRIVATE_PATH", body)
+
+    def test_ability_assets_available_to_the_public_shell(self):
+        status, _, html = self.request("/", token=False)
+        self.assertEqual(status, 200)
+        for name, mime in (("abilities.js", "javascript"), ("abilities.css", "text/css"),
+                           ("large-study.js", "javascript"), ("live-charts.js", "javascript"), ("live-charts.css", "text/css")):
+            self.assertIn(("/" + name).encode(), html)
+            status, headers, content = self.request("/" + name, token=False)
+            self.assertEqual(status, 200)
+            self.assertIn(mime, headers["Content-Type"])
+            self.assertEqual(content, (server.ROOT / "frontend" / name).read_bytes())
 
     def test_shell_without_token_does_not_contain_results(self):
         status, headers, html = self.request("/comparisons?study=dev-pair-01", token=False)

@@ -1,6 +1,6 @@
 'use strict';
 /* Frozen experiments have a read-only viewer; no entry point here creates model requests. */
-window.createReadingHistory = function ({api, esc, date, number, svg, renderAnswer, errorGroup, render, state}) {
+window.createReadingHistory = function ({abilities, api, esc, date, number, svg, renderAnswer, errorGroup, render, state}) {
   let data = null, record = null, error = '', pending = false, generation = 0;
   let model = '', mode = '', question = 0, outcome = 'all';
   let listSlug = '';
@@ -36,6 +36,7 @@ window.createReadingHistory = function ({api, esc, date, number, svg, renderAnsw
       const directory = data || await api('/api/history');
       if (generation !== version || !isHere()) return;
       data = directory;
+      if (slug === 'abilities') await abilities.load(false);
       if (rid) {
         const run = await api('/api/history/'+rid);
         if (version !== generation || !isHere()) return;
@@ -51,7 +52,10 @@ window.createReadingHistory = function ({api, esc, date, number, svg, renderAnsw
     } finally {
       if (version === generation) {
         pending = false;
-        if (isHere()) render();
+        if (isHere()) {
+          render();
+          if (record && attempt) document.querySelector('#hist-answer')?.scrollIntoView?.({block:'start'});
+        }
       }
     }
   }
@@ -136,6 +140,7 @@ window.createReadingHistory = function ({api, esc, date, number, svg, renderAnsw
   }
   function directory() {
     const slug = state.routeId, group = data.rounds.find(g => g.id===slug);
+    if (slug === 'abilities') return abilities.view();
     let content;
     if (slug === 'local') content = `<div class="hist-jump"><h2>本机运行 · ${add(data.local,'recorded')} 条已记录答卷</h2>${link('legacy','旧版 v1 测评')}</div>${rows(data.local,true)}`;
     else if (slug === 'demos') content = `<h2>10 月 26 日 · 现场演示验证</h2><p class="hist-caption">${data.demos.length} 次运行 · ${add(data.demos,'calls')} 次调用</p>${rows(data.demos)}
@@ -170,13 +175,14 @@ window.createReadingHistory = function ({api, esc, date, number, svg, renderAnsw
       <div class="panel hist-detail"><span class="hist-meta">${esc(record.id)} · ${esc(titleOf(r))} · ${modeOf(r)}</span><h2>${esc(r.model_name)}</h2>
       <p>按当时评分规则，答对 ${r.correct} / ${record.results.length} 题，含 ${r.errors} 条响应错误。${r.mode==='no_context'?'本次未向模型提供原文。':''}</p>
       ${hint(r.source)}</div>
+      ${group && record.results.length>=100 ? window.renderLiveCharts(record,{esc,compact:false}) : ''}
       <div class="hist-jump"><h2>逐题答卷</h2><select id="hist-outcome" aria-label="筛选答卷">${Object.entries(outcomeName).map(([k,v]) =>
         `<option value="${k}" ${outcome===k?'selected':''}>${v} (${k==='all'?record.results.length:record.results.filter(a=>result(a)===k).length})</option>`).join('')}</select></div>
       <div id="hist-answer">${answerView()}</div>`;
   }
   function frame(content, active, busy) {
     // Counts are optional. A bookmarked diagnostic must work with only the archive endpoint.
-    const tabs = [['','四轮测评'], ['errors','错例诊断'], ['local','本机运行',data?.local.length],
+    const tabs = [['','四轮测评'], ['abilities','模型能力对比'], ['errors','错例诊断'], ['local','本机运行',data?.local.length],
       ['demos','联调与演示',data && data.demos.length + data.early.length], ['engineering','工程实验',data && 1]];
     const selected = tabs.some(([id])=>id===active) ? active : '';
     const refresh = active==='errors' ? 'data-action="archive-retry"' : 'data-hist="refresh"';
@@ -434,7 +440,7 @@ window.createMethodology = function ({api, esc, svg, markdown, state, render}) {
 
 /* Use the pinned deliveries for historical totals. Local runs and model availability
    have different lifetimes and never enter the archive denominators. */
-window.createReadingOverview = function ({api, esc, date, number, svg, state, render, statusBadge, typeLabel}) {
+window.createReadingOverview = function ({abilities, api, esc, date, number, svg, state, render, statusBadge, typeLabel}) {
   const changedBank='dev-counterfactual-20261020';
   const modelLabels={
     'qwen25-7b':'Qwen2.5 · 7B', 'qwen25-15b':'Qwen2.5 · 1.5B', 'qwen25-3b':'Qwen2.5 · 3B',
@@ -508,6 +514,7 @@ window.createReadingOverview = function ({api, esc, date, number, svg, state, re
       const directory=await api('/api/history');
       if (version!==revision || !active()) return;
       data=breakdown(directory);
+      abilities?.load(true);
       if (!changed) {
         // Only the optional type breakdown depends on this extra read.
         render();
@@ -635,6 +642,7 @@ window.createReadingOverview = function ({api, esc, date, number, svg, state, re
     if (!data) return head+'<div class="loading-screen" role="status"><span class="spinner"></span>正在核对实验归档…</div>';
     const profile=questionProfile();
     return `<div class="ov-page">${head}${headline(profile)}
+      ${abilities?.home() || ''}
       <div class="ov-columns">
         <section class="ov-panel" id="ov-rounds" tabindex="-1">${rounds()}</section>
         <section class="ov-panel" id="ov-questions" tabindex="-1">${distribution(profile)}</section>
