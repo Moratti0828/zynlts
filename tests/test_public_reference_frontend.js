@@ -24,6 +24,7 @@ publicBank.bank_sha256 = 'public-hash';
 publicBank.formal_eligible = false;
 const recentBank = {id:'recent-test',schema_version:'reading-bank-v2',bank_version:'recent-test',formal_eligible:false,
   articles:[{id:'recent-a',language:'zh',source_cluster_id:'recent-a',questions:[{id:'q01',prompt:'fixture'}]}]};
+const formalBank = {...recentBank,id:'formal-test',formal_eligible:true,counts:{questions:1}};
 const requests = [];
 let stalePreview = false;
 let previewOverride = {};
@@ -46,6 +47,7 @@ const sandbox = {
     }
     const payload = url === '/api/v2/banks/public-test' ? {bank:publicBank} :
       url === '/api/v2/banks/recent-test' ? {bank:recentBank} :
+      url === '/api/v2/banks/formal-test' ? {bank:formalBank} :
       url === '/api/v2/runs' && options.method === 'POST' ? {id:'offline-test-run'} : null;
     assert.notEqual(payload,null,'Unexpected mock URL; real network is prohibited');
     return {ok:true,status:200,json:async()=>JSON.parse(JSON.stringify(payload))};
@@ -54,6 +56,7 @@ const sandbox = {
 const source = fs.readFileSync(path.join(root, 'frontend/app.js'), 'utf8');
 const bootstrap = '  readRoute(); loadData();';
 assert.equal(source.split(bootstrap).length,2,'Expected one app bootstrap');
+vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/history.js'), 'utf8'), sandbox);
 vm.runInNewContext(source.replace(bootstrap,
   '  globalThis.__offline = {state,loadBank,v2CanLaunch,constrainV2Context,v2ContextExplanation,refreshV2Models,renderV2Experiment,renderV2Run,renderV2Result,launchV2Run,archiveState,renderArchive,dateMatches,dateControls,dateDetail,dateCheck,filteredCandidates};'), sandbox);
 const api = sandbox.__offline, state = api.state;
@@ -81,9 +84,25 @@ async function main() {
   state.bankId = 'recent-test';
   await api.loadBank('recent-test');
   assert.equal(state.v2Config.strict_time,true);
+  assert.equal(state.v2Exact,true);
+  assert.equal(state.v2Pairs.size,0);
+  assert.match(api.renderV2Experiment(),/data-v2-question=/);
+  state.v2DraftAccepted = true;
+  assert.equal(api.v2CanLaunch(),false,'Draft consent alone cannot launch an empty manual selection');
+  checks++;
+  state.bankId = 'formal-test';
+  await api.loadBank('formal-test');
+  assert.equal(state.v2Exact,false);
+  assert.equal(state.v2DraftAccepted,false);
+  assert.equal(state.v2Config.strict_budget,true);
+  assert.equal(state.v2Config.strict_time,true);
+  assert.equal(api.v2CanLaunch(),true,'A frozen bank with full coverage needs no draft consent');
+  checks++;
   state.bankId = 'public-test';
   await api.loadBank('public-test');
   assert.equal(state.v2Config.strict_time,false);
+  assert.equal(state.v2Exact,false,'Public references retain automatic selection');
+  assert.equal(state.v2DraftAccepted,false);
   checks++;
 
   state.v2DraftAccepted = true;
@@ -158,6 +177,15 @@ async function main() {
   const exact = JSON.parse(requests.findLast(r=>r.url==='/api/v2/runs').options.body);
   assert.deepEqual(exact.question_pairs,[{article_id:other.id,question_id:question.id}]);
   const posted = requests.filter(r=>r.url==='/api/v2/runs').length;
+  const previews = requests.filter(r=>r.url==='/api/v2/runs/preview').length;
+  const switching = api.launchV2Run();
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs/preview').length,previews+1);
+  state.route = 'demo';
+  await switching;
+  assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted,'Leaving custom mode must invalidate a pending preview');
+  assert.equal(state.busy,false);
+  state.route = 'v2experiment';
+  checks++;
   for (previewOverride of [{versions:{}},{selected_questions:true},{source_bank_questions:0},{rule:'article_order'}]) {
     await api.launchV2Run();
     assert.equal(requests.filter(r=>r.url==='/api/v2/runs').length,posted);
@@ -212,10 +240,18 @@ async function main() {
   state.bankId = 'recent-test';
   await api.loadBank('recent-test');
   assert.equal(state.v2Pairs.size,0);
-  assert.equal(state.v2Exact,false);
+  assert.equal(state.v2Exact,true);
+  assert.equal(state.v2DraftAccepted,false);
   checks++;
 
   change({id:'v2-allow-draft',checked:true});
+  assert.equal(api.v2CanLaunch(),false);
+  change({id:'v2-exact',checked:false});
+  assert.equal(api.v2CanLaunch(),true,'Automatic selection remains available when explicitly requested');
+  checks++;
+
+  change({id:'v2-exact',checked:true});
+  change({dataset:{v2Question:JSON.stringify(['recent-a','q01'])},checked:true});
   assert.equal(api.v2CanLaunch(),true);
   api.refreshV2Models([{...state.models[0],available:false}]);
   assert.equal(state.v2Models.size,0);
@@ -252,7 +288,8 @@ async function main() {
     diagnosis:{reference_answerable:true,declared_abstain:true,refusal_conflicts:['unit']}};
   api.archiveState.data = {archived_at:'2026-10-25',counts:{runs:1,models:1,attempts:1,response_errors:1},
     evidence_commit:'fixture',runs:{'run-fixture':'fixture.json'},cases:[conflict]};
-  state.routeId = '';
+  state.route = 'archive';
+  state.routeId = 'errors';
   const studies = api.renderArchive();
   assert.match(studies,/href="\/comparisons\?study=dev-pair-01"/);
   assert.match(studies,/href="\/comparisons\?study=dev-id-02"/);

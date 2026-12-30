@@ -12,14 +12,14 @@
     const notice = document.getElementById('load-error');
     notice.textContent = message+' ';
     const back = document.createElement('a');
-    back.href = '/#archive';
-    back.textContent = '返回工作台';
+    back.href = '/#experiment';
+    back.textContent = '返回历史实验';
     notice.append(back);
     notice.hidden = false;
   };
   try {
     const study = new URLSearchParams(location.search).get('study');
-    if (!['dev-pair-01','dev-id-02'].includes(study)) return fail('请从历史错例诊断选择一个对照实验。');
+    if (!['dev-pair-01','dev-id-02'].includes(study)) return fail('请从历史实验选择一个对照实验。');
     let token = '';
     try { token = sessionStorage.getItem('reading-bench-token') || ''; } catch { /* Optional. */ }
     const r = await fetch('/api/archive/paired/'+study, {

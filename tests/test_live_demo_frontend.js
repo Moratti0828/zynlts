@@ -18,6 +18,7 @@ const questions = [
 ];
 const article = {id:'demo-article',title:'正文 <img src=x onerror=alert(1)>',language:'zh',published_at:'2026-10-10',source_url:'https://example.org/article',
   scope:'full',paragraphs:[{id:'p01',text:'必须完整保留的第一段。'},{id:'p02',text:'必须完整保留的最后一段。'}],questions};
+const draftBank = {id:'draft-bank',bank_version:'test',bank_sha256:'draft-hash',formal_eligible:false,articles:[article]};
 const presets = ['zh','en'].flatMap((language) => [1,3].map((n) => ({id:`${language}-${n===1?'quick':'reading'}`,label:`${language} ${n}题`,
   language,question_count:n,bank_id:'draft-bank',article:{...article,language},questions:questions.slice(0,n),formal:false})));
 const status = {version:'test-demo-v1',ready:true,status:'ready',problems:[],deployment:{label:'测试平台',hostname:'test-host',model_connection_note:'平台后端所在主机的模型服务'},
@@ -40,7 +41,7 @@ function harness({stored=new Map(),origin='http://localhost:8877',token='',run=r
   const elements = new Map(), requests = [], timers = new Map(); let nextTimer=0, failed=false;
   function element(key) {
     if (!elements.has(key)) elements.set(key,{innerHTML:'',textContent:'',value:'',disabled:false,listeners:{},
-      addEventListener(kind,fn){this.listeners[kind]=fn;},querySelector:element,querySelectorAll:()=>[],focus:()=>{}});
+      options:[],addEventListener(kind,fn){this.listeners[kind]=fn;},querySelector:element,querySelectorAll:()=>[],focus:()=>{}});
     return elements.get(key);
   }
   const control = {run,status:copy(status),deferred:null,failGet:false,failStatus:false,missingGet:false};
@@ -52,10 +53,14 @@ function harness({stored=new Map(),origin='http://localhost:8877',token='',run=r
     setTimeout:(fn)=>{timers.set(++nextTimer,fn);return nextTimer;},clearTimeout:(id)=>timers.delete(id),
     fetch:async(url,options={})=>{
       requests.push({url,options});
+      if (url==='/api/history' && control.history) return {ok:true,json:async()=>copy(control.history)};
+      if (url==='/api/history/'+runId) return {ok:true,json:async()=>copy(control.run)};
+      if (url==='/api/archive/20261025' && control.archive) return {ok:true,json:async()=>copy(control.archive)};
       if (url==='/api/demo/status') {
         if (control.failStatus) throw new Error('network lost');
         return {ok:true,json:async()=>copy(control.status)};
       }
+      if (url==='/api/v2/banks/draft-bank') return {ok:true,json:async()=>({bank:copy(draftBank)})};
       if (url==='/api/demo/runs' && options.method==='POST') {
         if (postFailure && !failed) { failed=true; throw new Error('network lost'); }
         return {ok:true,json:async()=>({id:runId,run:copy(control.run),reused:failed})};
@@ -73,14 +78,22 @@ function harness({stored=new Map(),origin='http://localhost:8877',token='',run=r
       throw new Error('Unexpected URL: '+url);
     },
   };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/history.js'), 'utf8'),sandbox);
   vm.runInNewContext(source.replace(bootstrap,
-    '  globalThis.__test = {state,demo,readRoute,loadDemoStatus,loadDemoRun,launchDemo,cancelDemo,demoCanLaunch,demoCompatible,renderDemo,renderDemoProgress,chooseDemoPreset,restoreDemo,rememberDemo,stopDemoPolling};'),sandbox);
+    '  globalThis.__test = {state,demo,historyView,readRoute,renderNavigation,loadDemoStatus,loadDemoRun,launchDemo,cancelDemo,demoCanLaunch,demoCompatible,renderDemo,renderDemoProgress,chooseDemoPreset,restoreDemo,rememberDemo,stopDemoPolling};'),sandbox);
   const api=sandbox.__test;
   api.state.route='demo';api.state.loaded=true;
   return {api,sandbox,requests,elements,element,stored,control,timers};
 }
 const settle = async()=>{ for(let i=0;i<12;i++) await Promise.resolve(); };
 const launches=(h)=>h.requests.filter((r)=>r.url==='/api/demo/runs');
+
+function checkStudioNav(h) {
+  const nav=h.element('#navigation').innerHTML;
+  assert.equal((nav.match(/href="#demo"/g)||[]).length,1);
+  assert.doesNotMatch(nav,/href="#(?:v2experiment|demo:custom)"/);
+  assert.match(nav,/<a\b(?=[^>]*href="#demo")(?=[^>]*aria-current="page")[^>]*>/);
+}
 
 async function main() {
   let checks=0;
@@ -166,6 +179,163 @@ async function main() {
   await pending.api.loadDemoStatus();await settle();
   assert.equal(pending.api.demoCanLaunch(),true);await pending.api.launchDemo();
   assert.equal(JSON.parse(launches(pending)[1].options.body).client_request_id,key);checks++;
+
+  // The preset and custom controls share one sidebar destination. Switching views
+  // may read status and bank data, but must not submit or replace a selection.
+  const studio=harness(), {state,demo}=studio.api;
+  Object.assign(state,{banks:[draftBank],bankId:draftBank.id,models:copy(status.models),v2Models:new Set(['baseline'])});
+  const open = async(hash)=>{
+    studio.sandbox.location.hash=hash;
+    studio.api.readRoute(); await settle();
+    checkStudioNav(studio);
+    assert.equal(studio.element('#page-label').textContent,'现场演示');
+    return studio.element('#main').innerHTML;
+  };
+  const quick=await open('#demo');
+  assert.match(quick,/href="#demo:custom"/);
+  assert.match(quick,/data-action="demo-launch"/);
+  assert.doesNotMatch(quick,/data-action="launch-v2"/);
+  demo.language='en'; demo.count=3; studio.api.chooseDemoPreset();
+  checks++;
+
+  const custom=await open('#demo:custom');
+  assert.equal(state.route,'v2experiment');
+  assert.match(custom,/href="#demo"/);
+  assert.match(custom,/data-action="launch-v2"/);
+  assert.doesNotMatch(custom,/data-action="demo-launch"/);
+  assert.equal(state.v2Exact,true);
+  assert.equal(state.v2Pairs.size,0);
+  assert.equal(state.v2DraftAccepted,false);
+  checks++;
+
+  const pair=JSON.stringify([article.id,questions[1].id]);
+  studio.element('#main').listeners.change({target:{dataset:{v2Question:pair},checked:true}});
+  await open('#demo');
+  assert.equal(demo.presetId,'en-reading');
+  const legacy=await open('#v2experiment');
+  assert.equal(state.route,'v2experiment');
+  assert.match(legacy,/data-action="launch-v2"/);
+  assert.deepEqual([...state.v2Pairs],[pair]);
+  assert.equal(studio.requests.some(r=>r.options.method==='POST'),false);
+  checks++;
+
+  state.route='run'; state.run=runFixture('completed');
+  studio.api.renderNavigation();
+  checkStudioNav(studio);
+  assert.equal(studio.element('#page-label').textContent,'实验详情');
+  checks++;
+
+  // An archived run must stay read-only and retain filtered navigation on return.
+  const saved=harness({run:runFixture('completed')});
+  const row={id:runId,mode:'with_context',calls:1,correct:1,errors:0,model_name:'样本模型',source:'output/sample.json'};
+  saved.api.state.workspace={counts:{total:402}};
+  saved.control.history={
+    totals:{studies:4, calls:4054, matrix_runs:51, october:3926, december:128},
+    base_models:10,configurations:11,recent_articles:40,recent_questions:320,reference_articles:100,reference_questions:300,
+    rounds:[{id:'20261020',runs:[row],calls:1,errors:0}],early:[],demos:[],local:[],
+    comparisons:[{id:'dev-id-02',pairs:32,calls:64,A:{},B:{}}]
+  };
+  const visit=async slug=>{
+    saved.sandbox.location.hash='#experiment'+slug;
+    saved.api.readRoute(); await settle();
+    return saved.element('#main').innerHTML;
+  };
+  const summary=await visit('');
+  assert.match(summary,/4,054/);
+  assert.match(summary,/402 篇/);
+  assert.match(summary,/href="\/comparisons\?study=dev-id-02"/);
+  assert.match(summary,/全部 51 次运行/);
+  assert.match(summary,/<a\b[^>]*href="#experiment:errors"[^>]*>[^<]*错例诊断/);
+  checks++;
+
+  const matrix=await visit(':matrix');
+  assert.match(matrix,/样本模型/);
+  const filterHistory=value=>saved.api.historyView.change({id:'hist-mode',value});
+  filterHistory('no_context');
+  assert.match(saved.element('#hist-results').innerHTML,/没有匹配记录/);
+  filterHistory('with_context');
+  assert.match(saved.element('#hist-results').innerHTML,/1 次运行 · 1 次调用/);
+  checks++;
+
+  const detail=await visit(':record:'+runId);
+  assert.match(detail,/只读归档/);
+  assert.match(detail,/逐题答卷/);
+  assert.match(detail,/href="#experiment:matrix"/);
+  assert.match(detail,/查看原始响应/);
+  saved.api.historyView.change({id:'hist-outcome',value:'wrong'});
+  assert.match(saved.element('#hist-answer').innerHTML,/此类别暂无答卷/);
+  assert.match(await visit(':matrix'),/value="with_context" selected/);
+  checks++;
+
+  saved.control.history.local=[{...row,recorded:1,status:'completed'}];
+  const local=await visit(':local');
+  assert.match(local,/本机运行 · 1 条已记录答卷/);
+  assert.match(local,/href="#run:run-123456abcdef"/);
+  assert.match(local,/4,054/);
+  assert.equal(saved.requests.every(r=>r.url.startsWith('/api/history') && (!r.options.method || r.options.method==='GET')),true);
+  checks++;
+
+  // Old bookmarks and the history tab share a read-only diagnostic view.
+  const diagnostic=harness();
+  diagnostic.control.history=saved.control.history;
+  diagnostic.control.archive={
+    archived_at:'2026-10-25',counts:{runs:1,models:1,attempts:1,response_errors:1},
+    evidence_commit:'fixture',runs:{[runId]:'fixture.json'},
+    cases:[{run_id:runId,attempt_id:'attempt-fixture',model_id:'baseline',mode:'no_context',
+      article_id:article.id,question_id:'q01',frozen_question:questions[0],metrics:{answer_correct:0},
+      error:'拒答的unit必须为空',raw_response:'{"abstain":true,"unit":"kg"}',
+      diagnosis:{reference_answerable:true,declared_abstain:true,refusal_conflicts:['unit']}}]
+  };
+  const navigate=async hash=>{
+    diagnostic.sandbox.location.hash=hash;
+    diagnostic.api.readRoute(); await settle();
+    return diagnostic.element('#main').innerHTML;
+  };
+  for (const hash of ['#archive','#archive:errors','#experiment:errors']) {
+    const page=await navigate(hash);
+    assert.equal(diagnostic.api.state.route,'archive');
+    assert.equal(diagnostic.api.state.routeId,'errors');
+    const nav=diagnostic.element('#navigation').innerHTML;
+    assert.doesNotMatch(nav,/#archive|#experiment:errors|错例诊断/);
+    assert.match(nav,/<a\b(?=[^>]*href="#experiment")(?=[^>]*aria-current="page")[^>]*>/);
+    assert.equal(diagnostic.element('#page-label').textContent,'历史实验');
+    assert.match(page,/<a\b(?=[^>]*href="#experiment:errors")(?=[^>]*aria-current="page")[^>]*>/);
+    assert.match(page,/href="#experiment"/);
+    assert.match(page,/响应错误分类/);
+    assert.match(page,/href="#experiment:errors:unit"/);
+  }
+  checks++;
+
+  for (const hash of ['#archive:unit:attempt-fixture','#experiment:errors:unit:attempt-fixture']) {
+    const page=await navigate(hash);
+    assert.equal(diagnostic.api.state.routeId,'unit:attempt-fixture');
+    assert.match(page,/选择错例（1 \/ 1）/);
+    assert.match(page,/<mark>&quot;unit&quot;:&quot;kg&quot;<\/mark>/);
+    assert.match(page,/value="#experiment:errors:unit:attempt-fixture"/);
+    assert.ok(page.includes('href="#experiment:record:'+runId));
+  }
+  checks++;
+
+  // A diagnostic must open the original attempt, never the first question by default.
+  assert.deepEqual(diagnostic.requests.map(r=>r.url),['/api/archive/20261025']);
+  diagnostic.control.run=runFixture('completed');
+  const recorded=diagnostic.control.run.results;
+  recorded[0].attempt_id='attempt-previous';
+  recorded.push({...recorded[0],attempt_id:'attempt-fixture',error:'拒答的unit必须为空',metrics:{answer_correct:0}});
+  diagnostic.control.history.rounds[0].id='20261025';
+  const archived=await navigate('#experiment:record:'+runId+':attempt-fixture');
+  assert.match(archived,/value="1" selected>2\/2/);
+  assert.match(archived,/href="#experiment:errors:unit:attempt-fixture"/);
+  assert.match(await navigate('#experiment:record:'+runId+':attempt-missing'),/调用与所选运行不匹配/);
+  checks++;
+
+  assert.match(await navigate('#experiment'),/4,054/);
+  assert.match(await navigate('#experiment:errors:unit'),/题库标为可答/);
+  assert.match(await navigate('#demo'),/data-action="demo-launch"/);
+  checkStudioNav(diagnostic);
+  assert.ok(diagnostic.requests.every(r=>!r.options.method || r.options.method==='GET'));
+  assert.equal(launches(diagnostic).length,0);
+  checks++;
 
   console.log(JSON.stringify({offline_checks:checks,status:'passed',network_calls:0,model_calls:0}));
 }

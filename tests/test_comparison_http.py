@@ -29,6 +29,40 @@ class ComparisonHTTP(unittest.TestCase):
         finally:
             client.close()
 
+    def test_history_tracks_live_runs_separately_and_checks_archive_ids(self):
+        from backend.history import read_record
+        path = "/api/history"
+        self.assertEqual(self.request(path, token=False)[0], 401)
+        saved = read_record(server.ROOT, "run-3933bc890c13")
+        live = dict(saved, id="run-ffffffffffff")
+        with patch.object(server, "all_objects", return_value=[saved, live, live]):
+            status, headers, body = self.request(path)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        data = json.loads(body)
+        self.assertEqual(data["totals"], {"studies": 4, "matrix_runs": 51, "october": 3926,
+                                          "december": 128, "calls": 4054})
+        self.assertEqual([r["id"] for r in data["local"]], [live["id"]])
+        self.assertEqual(data["local"][0]["recorded"], len(live["results"]))
+        self.assertEqual(sum(r["recorded"] for r in data["early"]), 82)
+        archived = data["early"] + data["demos"] + [r for g in data["rounds"] for r in g["runs"]]
+        self.assertEqual(len(set(r["id"] for r in archived)), 63)
+        for row in (archived[0], data["demos"][0], archived[-1]):
+            detail = path + "/" + row["id"]
+            self.assertEqual(self.request(detail, token=False)[0], 401)
+            code, _, payload = self.request(detail)
+            self.assertEqual(code, 200)
+            run = json.loads(payload)
+            self.assertEqual(run["id"], row["id"])
+            self.assertEqual(len(run["results"]), row.get("calls", row.get("recorded")))
+        for rid in ("../output", "run-000000000000", live["id"]):
+            self.assertEqual(self.request(path + "/" + rid)[0], 404)
+        with patch("backend.history.october", side_effect=ValueError("PRIVATE_PATH")), \
+                patch.object(server, "all_objects", return_value=[]):
+            code, _, payload = self.request(path)
+            self.assertEqual(code, 409)
+            self.assertNotIn(b"PRIVATE_PATH", payload)
+
     def test_shell_without_token_does_not_contain_results(self):
         status, headers, html = self.request("/comparisons?study=dev-pair-01", token=False)
         self.assertEqual(status, 200)

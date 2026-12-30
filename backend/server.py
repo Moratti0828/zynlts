@@ -442,6 +442,19 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TypeError, KeyError, OSError, StopIteration, AttributeError):
                     return self.json({"error": "对照归档未通过完整性检查"}, 409)
                 return self.json(result)
+            if path == "/api/history" or path.startswith("/api/history/"):
+                from .history import catalog, read_record
+                try:
+                    if path == "/api/history":
+                        return self.json(catalog(ROOT, all_objects("run")))
+                    match = re.fullmatch(r"/api/history/(run-[a-f0-9]{12})", path)
+                    if not match:
+                        return self.json({"error": "归档记录不存在"}, 404)
+                    return self.json(read_record(ROOT, match[1]))
+                except KeyError:
+                    return self.json({"error": "未找到对应的归档或字段"}, 404)
+                except (OSError, ValueError, TypeError, AttributeError):
+                    return self.json({"error": "历史归档缺失或校验未通过，未生成合计。"}, 409)
             if path == "/api/archive/20261025":
                 from .archive import response_errors
                 return self.json(response_errors(ROOT))
@@ -520,7 +533,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError("导出格式仅支持json或csv")
                 return self.send_bytes(data, mime, extra={"Content-Disposition": f'attachment; filename="{run["id"]}.{fmt}"'})
-            files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css",
+            files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/history.js": "history.js", "/styles.css": "styles.css",
                      "/comparisons": "paired-pilot.html", "/paired-loader.js": "paired-loader.js",
                      "/paired-view.js": "paired-view.js"}
             if path in files:

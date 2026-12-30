@@ -10,12 +10,23 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 RUN groupadd --gid 10001 readingbench && useradd --uid 10001 --gid 10001 --no-create-home readingbench \
     && mkdir -p /app/var /app/docs && chown 10001:10001 /app/var
+# Dockerfile.dockerignore allowlists the public records and their validators.
+# Keep their repository paths intact for manifest and checksum verification.
 COPY backend ./backend
 COPY frontend ./frontend
 COPY data ./data
-COPY output/analysis-expansion-20261025/bundle-manifest.json output/analysis-expansion-20261025/metadata.json output/analysis-expansion-20261025/wrong-cases.json ./output/analysis-expansion-20261025/
-COPY docs/metrics-and-methodology.md ./docs/metrics-and-methodology.md
+COPY docs ./docs
+COPY scripts ./scripts
+COPY evidence ./evidence
+COPY output ./output
+RUN chmod -R a=rX backend frontend data docs scripts evidence output
 USER 10001:10001
+# Check the packaged archive as the runtime user, without a server or a model.
+RUN python -B -S -c "from pathlib import Path; from backend.history import catalog; \
+    from scripts.render_paired_pilot import build_data; root = Path.cwd(); \
+    studies = catalog(root, []); \
+    [build_data(root / 'evidence' / item['id']) for item in studies['comparisons']]; \
+    (root / 'frontend/history.js').read_bytes()"
 VOLUME ["/app/var"]
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
